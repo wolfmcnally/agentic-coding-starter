@@ -260,9 +260,17 @@ def test_public_release_requires_verified_docs_and_output_only_workflows() -> No
     root = Path(__file__).resolve().parents[1]
     policy = (root / "policies/software-documentation.md").read_text()
     assert (
-        "A public GitHub release with an mdBook manual is incomplete until its built "
-        "documentation is live on GitHub Pages and verified anonymously."
+        "An open-source release on public GitHub with an mdBook manual is incomplete "
+        "until its built documentation is live on GitHub Pages and verified anonymously."
     ) in policy, "RELEASE DOCS COMPLETION OBLIGATION LOST"
+    for path in (
+        ".claude/skills/docs/SKILL.md",
+        "manual/src/documentation.md",
+        "briefs/open-source-releases.md",
+    ):
+        assert (
+            "an open-source release on public GitHub with an mdBook" in (root / path).read_text()
+        ), "OPEN SOURCE RELEASE SCOPE LOST"
     assert (
         "Every published open-source package's README must prominently link to the "
         "absolute hosted mdBook URL." in policy
