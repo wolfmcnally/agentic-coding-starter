@@ -1,5 +1,13 @@
 # Starter Releases
 
+## 1.10.1 — 2026-11-30
+
+Fixes `stamp` rejecting empty or seed-only destinations because Finder left `.DS_Store` files. The preflight ignores those files at any depth and still refuses unrelated content. The stamped repository keeps a root Git ignore rule for `.DS_Store` files at every depth.
+
+Transfers:
+
+- **Stamp destination guidance:** `briefs/agentic-bootstrap.md`. The `stamp` skill itself is Starter-only.
+
 ## 1.10.0 — 2026-11-21
 
 Removes the elapsed limit on tests. The test supervisor used to end any test command at a deadline declared in the proof manifest, 1800 seconds by default, and the template's own fixtures declared limits of 20 and 5 seconds. On a loaded machine a recipient's nested fixture ran all five of its cases to a pass in a little over 20 seconds and was reported incomplete, with the same status and message a cancellation or a leftover child would have produced. The operator ruled that the methodology should encourage a short wait after a change and must never end a test for taking long. Nothing in the test path now carries a deadline: a command runs until it finishes, and a slow run that finishes keeps its own result. Stopping a run that will not finish belongs to the operator or the enclosing tool, by cancelling it. The supervisor still returns the incomplete status, now with the reason named: the signal that cancelled the run, the signal that ended the command, the command's own exit status when it left a member of its process group running, or a descendant outside the group that still holds the captured output. Captured output is read without a clock, so a child that keeps the output open can no longer hide a leftover process until a deadline. The template's own tests lose their helper timeouts on ordinary tool calls and the timed rendezvous in the parallel fixture; clocks remain only where time is the subject, such as a product's own timeout or a wait for a process to stop after a signal. Role clocks for model invocations, the opt-in mutation survey's budget and the documentation tool's command limit are separate subjects and are unchanged.

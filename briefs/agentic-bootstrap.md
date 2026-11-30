@@ -46,7 +46,7 @@ The operator who invokes it is present and wants it to be efficient. The procedu
 - **Write each answer back as it arrives, replacing anything it contradicts, then play back a summary for confirmation.** Spec Kit saves after every answer and leaves no contradictory text. Business-analysis guidance treats confirming elicitation results as its own step (*secondary*). The interview keeps this running draft outside the destination until the operator approves it, so an abandoned interview leaves nothing behind.
 - **Never invent the stack.** Spec Kit leaves technology and task breakdown out of clarification. The interview records only dependencies the operator names, and records any choice delegated to the agent with its reason as revisitable.
 
-To adopt a seed, `stamp` accepts a destination containing only:
+For both empty and seed destinations, `stamp` ignores regular files named exactly `.DS_Store` at any depth and leaves them in place. To adopt a seed, `stamp` accepts a destination containing only:
 
 - an optional `.git/` directory and `.gitignore`;
 - Markdown files at the top level; and
@@ -436,6 +436,8 @@ Failure protocol: stop. Propose 5–10 alternatives with collision summaries. On
 Then write `.gitignore` from a language-appropriate template plus the methodology's own entries:
 
 ```gitignore
+.DS_Store
+
 # Agentic system runtime state
 .claude/scheduled_tasks.lock
 .claude/settings.local.json

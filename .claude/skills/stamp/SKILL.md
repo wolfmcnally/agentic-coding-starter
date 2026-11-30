@@ -63,7 +63,7 @@ Before changing anything, verify:
    - `plan/INDEX.md`, `plan/phases/`, `plan/events/`, `log/entries/` and `collaboration/manifest.json` exist; `./bin/multioperator validate --root .` passes.
    - Every file under `policies/` is non-empty. If any check fails, refuse with a specific error naming the missing file and exit.
 
-2. **Destination directory.** Expand `~` and resolve to an absolute path. Then:
+2. **Destination directory.** Expand `~` and resolve to an absolute path. Ignore regular files named exactly `.DS_Store` at any depth when checking whether the destination is empty or contains only a permitted seed. Include other hidden entries in the check. Leave `.DS_Store` files in place and exclude them from the files selected for staging. Then:
    - If the path does not exist, `mkdir -p` it (with the user's tacit consent — they named the directory).
    - If the path exists and is empty, proceed.
    - If the path exists and holds nothing but a **seed brief** (defined below), adopt it and proceed.
@@ -78,7 +78,7 @@ The best input to a bootstrap is a real brief. Writing one first and then stampi
 **What counts as a seed.** The destination may contain, and *only* contain:
 
 - `.git/` — the user initialized a repository first.
-- `briefs/`, containing only `.md` files.
+- `briefs/`, containing only `.md` files after ignoring `.DS_Store` files.
 - `.md` files at the top level.
 - `.gitignore`.
 
@@ -394,7 +394,7 @@ Write a minimal-but-runnable code skeleton in the project's primary language. Th
 
 **Every named dependency lands in the manifest and the lockfile**, whatever the language and surface. Generate the lockfile from the finished manifest rather than hand-writing it, and never add a package nobody asked for.
 
-The artifact's `README.md` is short and self-contained (no `..` references) per [`policies/project-isolation.md`](../../../policies/project-isolation.md). The deliverable's `.gitignore` lives inside `project/` so submodule extraction carries it. The repo's top-level `.gitignore` lists only editor/OS files and agentic harness runtime state, including `.kickoff/` local timing telemetry. The repo's didactic top-level `README.md` describes the methodology and points at `project/` for the artifact.
+The artifact's `README.md` is short and self-contained (no `..` references) per [`policies/project-isolation.md`](../../../policies/project-isolation.md). The deliverable's `.gitignore` lives inside `project/` so submodule extraction carries it. The repo's top-level `.gitignore` lists only editor/OS files and agentic harness runtime state, including `.kickoff/` local timing telemetry. Keep the unanchored `.DS_Store` rule in the root `.gitignore` so Git ignores those files at every depth, including when adopting a seed's `.gitignore`. The repo's didactic top-level `README.md` describes the methodology and points at `project/` for the artifact.
 
 When `project_isolation` is disabled (polyglot), there is no `project/.gitignore`; all language entries live at the repo root in a single combined `.gitignore`.
 
