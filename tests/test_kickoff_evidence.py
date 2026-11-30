@@ -3592,7 +3592,10 @@ def test_owner_directed_review_is_attested_counted_and_never_passed_off_as_witne
         **routing,
     )
     opened = open_role_dispatch(
-        run_dir, registration, intelligence.span_id, dispatch_candidate=candidate.stdout.strip()
+        run_dir,
+        registration,
+        intelligence.span_id,
+        dispatch_candidate=candidate.stdout.strip(),
     )
     assert opened.returncode == 0, opened.stderr
     wait = start_span(
@@ -3694,7 +3697,11 @@ def test_owner_directed_review_is_attested_counted_and_never_passed_off_as_witne
     assert status.returncode == 0, status.stderr
     (directed,) = json.loads(status.stdout)["owner_directed_reviews"]
     assert directed["launch_witness"].startswith("attested by the primary")
-    assert directed["registered"] == {"harness": "codex", "model": "sol", "effort": "high"}
+    assert directed["registered"] == {
+        "harness": "codex",
+        "model": "sol",
+        "effort": "high",
+    }
     assert directed["attested_launch"]["observed_effort"] == "unknown"
     assert directed["attested_launch"]["posture"] == "read-only"
     assert directed["owner_evidence"]["reference"] == "relay message 7"
@@ -3706,6 +3713,394 @@ def test_owner_directed_review_is_attested_counted_and_never_passed_off_as_witne
     retained.write_text("{}")
     altered = run("status", "--run-dir", str(run_dir))
     assert altered.returncode != 0 and "missing or altered" in altered.stderr
+
+
+def test_delegated_directed_roles_bind_frozen_routing_workers_and_results(
+    repository: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Synthetic production-command lifecycle; no host or provider qualification claim.
+
+    Admission: the review-only path refused all delegated roles, while a blanket
+    relaxation would admit unknown posture, changed pins and another worker's result.
+    One finite four-role lifecycle shares fixture cost; bounded negative controls
+    challenge the actual append boundary and retained-byte audit. Existing primary
+    behavior has its own unchanged proof. No models, network or test-only API.
+    """
+    original = write_fixture_receipt
+    pins = {
+        "planner": {"model": "astra", "effort": "high"},
+        "reviewer": {"model": "sol", "effort": "high"},
+        "coder": {"model": "sol", "effort": "high"},
+        "critic": {"model": "sol", "effort": "medium"},
+    }
+    deployed = {
+        "planner": "gpt-6-astra",
+        "reviewer": "gpt-6.1-sol",
+        "coder": "gpt-6.1-sol",
+        "critic": "gpt-6.1-sol",
+    }
+
+    def receipt(path: Path, *, mode="delegated", executable=None):
+        original(path, mode=mode, executable=executable)
+        config = path.parent / "fixture-config.yaml"
+        document = yaml.safe_load(config.read_text())
+        document["role_models"] = {"default": pins}
+        config.write_text(yaml.safe_dump(document))
+        value = json.loads(path.read_text())
+        value["config_sha256"] = hashlib.sha256(config.read_bytes()).hexdigest()
+        value["workflow"] = workflow.resolve(document, "codex")
+        value["targets"] = [
+            {
+                "cli": "codex",
+                "model": deployed[role],
+                "effort": pins[role]["effort"],
+                "write_enabled": role == "coder",
+                "roles": [role],
+                "probe_sha256": "a" * 64,
+                "executable": "/synthetic/codex",
+                "version": "synthetic fixture",
+            }
+            for role in ("planner", "reviewer", "coder", "critic")
+        ]
+        path.write_text(json.dumps(value))
+
+    monkeypatch.setattr(sys.modules[__name__], "write_fixture_receipt", receipt)
+    for coder_posture in ("workspace-write", "danger-full-access"):
+        run_dir = tmp_path / coder_posture / "directed"
+        run_dir.parent.mkdir()
+        initialize(repository, run_dir, mode="delegated", follow_up_route="initial")
+        metadata = json.loads((run_dir / "run.json").read_text())
+        direction = tmp_path / "owner.json"
+        direction.write_text(
+            json.dumps(
+                {
+                    "source": "synthetic owner fixture",
+                    "reference": "test",
+                    "statement": "Use the supported host for every configured role.",
+                }
+            )
+        )
+        operations = (
+            ("role.plan", "role.plan-review", "role.implement", "role.code-review")
+            if coder_posture == "workspace-write"
+            else ("role.implement",)
+        )
+        for operation in operations:
+            role = {
+                "role.plan": "planner",
+                "role.plan-review": "reviewer",
+                "role.implement": "coder",
+                "role.code-review": "critic",
+            }[operation]
+            directed = [
+                "record-owner-directed-review",
+                "--run-dir",
+                str(run_dir),
+                "--operation",
+                operation,
+                "--harness",
+                "codex",
+                "--model",
+                pins[role]["model"],
+                "--effort",
+                pins[role]["effort"],
+                "--launcher",
+                "supported independent host",
+                "--scope",
+                metadata["phase"],
+                "--owner-evidence",
+                str(direction),
+            ]
+            if role == "coder" and coder_posture == "danger-full-access":
+                directed.extend(["--coder-posture", coder_posture])
+            wrong = directed.copy()
+            wrong[wrong.index("--model") + 1] = "sol" if role == "planner" else "astra"
+            refused = run(*wrong)
+            assert refused.returncode != 0 and "frozen delegated target" in refused.stderr, (
+                "FROZEN DELEGATED TARGET ACCEPTED"
+            )
+            accepted = run(*directed)
+            assert accepted.returncode == 0, "DELEGATED DIRECTION REFUSED: " + accepted.stderr
+            registration = run_dir / f"{role}-1.json"
+            args = [
+                "register-role-attempt",
+                "--run-dir",
+                str(run_dir),
+                "--operation",
+                operation,
+                "--attempt",
+                "1",
+                "--role",
+                role,
+                "--harness",
+                "codex",
+                "--model",
+                pins[role]["model"],
+                "--effort",
+                pins[role]["effort"],
+                "--reason",
+                "initial",
+                "--output",
+                str(registration),
+            ]
+            registered = run(*args)
+            assert (
+                registered.returncode == 0
+                and Path(str(registration) + ".span-recipe.json").is_file()
+            )
+            routing = {"role": role, "harness": "codex", **pins[role]}
+            candidate = run("current-candidate", "--run-dir", str(run_dir)).stdout.strip()
+            intelligence = start_span(
+                engine_root=repository,
+                trace_id=metadata["telemetry_trace_id"],
+                parent_span_id=metadata["telemetry_root_span_id"],
+                category="intelligence",
+                operation=operation,
+                attempt=1,
+                **routing,
+            )
+            opened = open_role_dispatch(
+                run_dir, registration, intelligence.span_id, dispatch_candidate=candidate
+            )
+            assert opened.returncode == 0, opened.stderr
+            wait = start_span(
+                engine_root=repository,
+                trace_id=metadata["telemetry_trace_id"],
+                parent_span_id=intelligence.span_id,
+                category="wait",
+                operation=operation,
+                attempt=1,
+                **routing,
+            )
+            for span in (wait, intelligence):
+                finish_span(
+                    engine_root=repository,
+                    trace_id=metadata["telemetry_trace_id"],
+                    span_id=span.span_id,
+                    outcome="success",
+                    exit_code=0,
+                )
+            dispatched = run(
+                "record-role-dispatch",
+                "--run-dir",
+                str(run_dir),
+                "--registration",
+                str(registration),
+                "--state",
+                "accepted",
+                "--idle-telemetry",
+                "unavailable",
+                "--intelligence-span-id",
+                intelligence.span_id,
+                "--wait-span-id",
+                wait.span_id,
+            )
+            assert dispatched.returncode == 0, dispatched.stderr
+            prompt = tmp_path / f"{role}-prompt.md"
+            prompt.write_text(f"Synthetic {role}; canonical role only; no further delegation.\n")
+            launch = tmp_path / f"{role}-host-response.json"
+            worker = {
+                "harness": "codex",
+                "machine_id": "synthetic-machine",
+                "session_id": role,
+            }
+            coordinator = {**worker, "session_id": "coordinator"}
+            worker_id = json.dumps(worker, sort_keys=True)
+            coordinator_id = json.dumps(coordinator, sort_keys=True)
+            launch.write_text(
+                json.dumps(
+                    {
+                        "address": worker,
+                        "mismatches": [],
+                        "effective": {
+                            "model": deployed[role],
+                            "effort": pins[role]["effort"],
+                            "sandbox": (
+                                "dangerFullAccess"
+                                if coder_posture == "danger-full-access"
+                                else "workspaceWrite"
+                            )
+                            if role == "coder"
+                            else "readOnly",
+                        },
+                    }
+                )
+            )
+            result = tmp_path / f"{role}-result.md"
+            if role == "coder":
+                metadata_report = {
+                    "risk_tags": [],
+                    "selected_tests": ["./bin/test"],
+                    "selection_reason": "synthetic scoped verification",
+                    "intentionally_unchanged": [],
+                    "rebase_reasons": [],
+                    "failure_analysis": "",
+                    "falsifiers": [],
+                    "gate_status": {"focused": "not-run", "reason": "synthetic fixture"},
+                }
+                result.write_text(
+                    "### Change Evidence\n```json\n" + json.dumps(metadata_report) + "\n```\n"
+                )
+            elif role in {"reviewer", "critic"}:
+                result.write_text(
+                    '## Finding Evidence\n```json\n{"findings": []}\n```\n## Verdict: APPROVED\n'
+                )
+            else:
+                result.write_text(f"Synthetic {role} terminal result.\n")
+            result_evidence = tmp_path / f"{role}-returned-message.json"
+            result_evidence.write_text(json.dumps({"sender": worker, "body": result.read_text()}))
+            posture = coder_posture if role == "coder" else "read-only"
+            attest = [
+                "attest-directed-launch",
+                "--run-dir",
+                str(run_dir),
+                "--registration",
+                str(registration),
+                "--launch-evidence",
+                str(launch),
+                "--prompt",
+                str(prompt),
+                "--observed-model",
+                deployed[role],
+                "--observed-effort",
+                pins[role]["effort"],
+                "--posture",
+                posture,
+                "--worker-id",
+                worker_id,
+                "--result-worker-id",
+                worker_id,
+                "--coordinator-id",
+                coordinator_id,
+                "--result",
+                str(result),
+                "--result-evidence",
+                str(result_evidence),
+            ]
+            ledger = run_dir / "directed-review-launches.jsonl"
+            before = ledger.read_bytes() if ledger.exists() else b""
+            for flag, value in (
+                ("--posture", "unknown"),
+                ("--posture", "read-only" if role == "coder" else "workspace-write"),
+                ("--observed-model", "another-model"),
+                ("--observed-effort", "unknown"),
+                ("--result-worker-id", "other-worker"),
+                ("--worker-id", coordinator_id),
+            ):
+                broken = attest.copy()
+                broken[broken.index(flag) + 1] = value
+                denied = run(*broken)
+                assert denied.returncode != 0, "UNQUALIFIED DELEGATED LAUNCH ACCEPTED: " + flag
+                assert (ledger.read_bytes() if ledger.exists() else b"") == before
+            if before:
+                reused = attest.copy()
+                for flag in ("--worker-id", "--result-worker-id"):
+                    reused[reused.index(flag) + 1] = json.dumps(
+                        {**worker, "session_id": "planner"}, sort_keys=True
+                    )
+                launch_before = launch.read_bytes()
+                response_before = result_evidence.read_bytes()
+                shared_worker = {**worker, "session_id": "planner"}
+                shared_launch = json.loads(launch_before)
+                shared_launch["address"] = shared_worker
+                launch.write_text(json.dumps(shared_launch))
+                shared_response = json.loads(response_before)
+                shared_response["sender"] = shared_worker
+                result_evidence.write_text(json.dumps(shared_response))
+                denied = run(*reused)
+                launch.write_bytes(launch_before)
+                result_evidence.write_bytes(response_before)
+                assert denied.returncode != 0 and "independent workers" in denied.stderr, (
+                    "SHARED DELEGATED WORKER ACCEPTED"
+                )
+            original_launch = launch.read_bytes()
+            opposite = (
+                "workspaceWrite" if coder_posture == "danger-full-access" else "dangerFullAccess"
+            )
+            for unqualified_sandbox in (None, opposite):
+                broken_launch = json.loads(original_launch)
+                if unqualified_sandbox is None:
+                    broken_launch["effective"].pop("sandbox")
+                else:
+                    broken_launch["effective"]["sandbox"] = unqualified_sandbox
+                launch.write_text(json.dumps(broken_launch))
+                unproved = run(*attest)
+                assert unproved.returncode != 0 and "effective posture" in unproved.stderr, (
+                    "UNPROVED EFFECTIVE POSTURE ACCEPTED"
+                )
+                launch.write_bytes(original_launch)
+            original_response = result_evidence.read_bytes()
+            response = json.loads(original_response)
+            response["body"] = "Another result"
+            result_evidence.write_text(json.dumps(response))
+            substituted = run(*attest)
+            assert substituted.returncode != 0 and "result bytes mismatch" in substituted.stderr, (
+                "SUBSTITUTED RETURNED BYTES ACCEPTED"
+            )
+            result_evidence.write_bytes(original_response)
+            attested = run(*attest)
+            assert attested.returncode == 0, "DELEGATED ATTESTATION REFUSED: " + attested.stderr
+            assert "not tool-witnessed" in attested.stdout
+            other = tmp_path / "substituted-result.md"
+            other.write_text("# Different returned bytes\n" + result.read_text())
+            if role == "planner":
+                consume = ["capture-plan", "--run-dir", str(run_dir), "--plan", str(other)]
+            elif role == "coder":
+                consume = [
+                    "capture-change",
+                    "--run-dir",
+                    str(run_dir),
+                    "--metadata-artifact",
+                    str(other),
+                ]
+            else:
+                consume = [
+                    "ingest-findings",
+                    "--run-dir",
+                    str(run_dir),
+                    "--kind",
+                    "plan" if role == "reviewer" else "code",
+                    "--artifact",
+                    str(other),
+                    "--candidate",
+                    candidate,
+                    "--review-span-id",
+                    intelligence.span_id,
+                ]
+            substituted = run(*consume)
+            assert (
+                substituted.returncode != 0
+                and "consumer result does not match" in substituted.stderr
+            ), "SUBSTITUTED CONSUMER BYTES ACCEPTED"
+            consume[consume.index(str(other))] = str(result)
+            captured = run(*consume)
+            assert captured.returncode == 0, "RETURNED DELEGATED RESULT REFUSED: " + captured.stderr
+        rows = [json.loads(line) for line in ledger.read_text().splitlines()]
+        assert [row["operation"] for row in rows] == list(operations)
+        assert len({row["delegated_binding"]["worker_id"] for row in rows}) == len(operations)
+        audit = run("status", "--run-dir", str(run_dir))
+        assert audit.returncode == 0, audit.stderr
+        original_ledger = ledger.read_bytes()
+        for field, wrong in (
+            ("phase", "another-phase"),
+            ("dispatch_candidate_id", "a" * 64),
+        ):
+            changed = json.loads(json.dumps(rows))
+            changed[0]["delegated_binding"][field] = wrong
+            ledger.write_text("".join(json.dumps(row) + "\n" for row in changed))
+            denied = run("status", "--run-dir", str(run_dir))
+            assert denied.returncode != 0 and "mismatch" in denied.stderr, (
+                "MISMATCHED HISTORICAL BINDING ACCEPTED"
+            )
+            ledger.write_bytes(original_ledger)
+        digest = rows[0]["delegated_binding"]["result_sha256"]
+        retained = run_dir / "retained-artifacts" / digest
+        retained.chmod(0o644)
+        retained.write_text("mutated returned bytes")
+        altered = run("status", "--run-dir", str(run_dir))
+        assert altered.returncode != 0 and "result bytes missing or altered" in altered.stderr, (
+            "MUTATED RETAINED RESULT ACCEPTED"
+        )
 
 
 def test_a_run_refuses_to_start_on_a_tree_that_fails_the_catalog_check(

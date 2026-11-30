@@ -15,6 +15,8 @@ Read this resource before executing its branch. Enter through [SKILL.md](SKILL.m
 
 ### Step 3: Plan
 
+The venue branches below describe ordinary direct dispatch. For a task-specific owner-directed delegated launcher, use [dispatch’s directed-role procedure](dispatch.md) for both planner and reviewer; preserve their frozen routing, independent contexts and the delegated plan/review contract.
+
 **Native venue** (planner unpinned, per Step 0a): delegate the planning stage to the `phase-planner` subagent (Claude Code) / the `phase-planner` agent (Codex), enforcing the planner budget from Step 0c. Pass it:
 
 - The phase identifier (e.g., `Phase 1.3`) and heading.

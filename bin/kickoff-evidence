@@ -22,6 +22,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+import yaml
+
 SCRIPT_PATH = Path(__file__).resolve()
 TOOL_ROOT = SCRIPT_PATH.parent
 if (TOOL_ROOT / "lib" / "agentic_starter" / "finding_schema.py").is_file():
@@ -40,6 +42,7 @@ from agentic_starter import (  # noqa: E402
     candidate_boundaries,
     kickoff_runbook,
     multioperator,
+    workflow,
 )
 from agentic_starter.execution_telemetry import (  # noqa: E402
     TelemetryError,
@@ -909,7 +912,9 @@ def command_init(arguments: argparse.Namespace) -> None:
         raise EvidenceError(f"run directory is not empty: {run_dir}")
     if run_dir.is_relative_to(root):
         ignored = subprocess.run(
-            ["git", "check-ignore", "--quiet", "--", str(run_dir)], cwd=root, check=False
+            ["git", "check-ignore", "--quiet", "--", str(run_dir)],
+            cwd=root,
+            check=False,
         )
         if ignored.returncode:
             raise EvidenceError("project evidence directory must be explicitly gitignored")
@@ -1446,15 +1451,20 @@ DIRECTED_LAUNCH_FIELDS = {
     "observed_effort",
     "posture",
 }
-DIRECTED_POSTURES = ("read-only", "not-read-only", "unknown")
+DIRECTED_POSTURES = (
+    "read-only",
+    "workspace-write",
+    "danger-full-access",
+    "not-read-only",
+    "unknown",
+)
 
 
 def load_directed_reviews(run_dir: Path) -> list[dict[str, Any]]:
-    """The owner's task-specific directions that a review run outside the watcher.
+    """Task-specific role directions outside the watcher, with unchanged accounting.
 
-    A direction names the reviewer the owner asked for and the route that launched it. It
-    replaces the frozen reviewer for the attempts it covers and nothing else: the attempt
-    is still registered, claims its ordinary pass, is dispatched, timed and ingested.
+    Primary advice may replace its reviewer. Delegated directions retain frozen pins
+    and may record an explicit coder-posture ruling for this run only.
     """
     file = run_dir / "owner-directed-reviews.jsonl"
     return validate_directed_reviews(load_jsonl(file)) if file.exists() else []
@@ -1465,9 +1475,17 @@ def validate_directed_reviews(rows: list[dict[str, Any]]) -> list[dict[str, Any]
     for row in rows:
         evidence = row.get("owner_evidence")
         if (
-            set(row) != DIRECTED_REVIEW_FIELDS
+            set(row)
+            != DIRECTED_REVIEW_FIELDS | ({"coder_posture"} if "coder_posture" in row else set())
+            or (
+                "coder_posture" in row
+                and (
+                    row.get("operation") != "role.implement"
+                    or row["coder_posture"] not in {"workspace-write", "danger-full-access"}
+                )
+            )
             or row.get("schema_version") != SCHEMA_VERSION
-            or row.get("operation") not in REVIEW_OPERATIONS
+            or row.get("operation") not in ROLE_OPERATIONS
             or row.get("harness") not in ROLE_HARNESSES - {"native"}
             or type(row.get("from_attempt")) is not int
             or row["from_attempt"] <= latest.get(row["operation"], 0)
@@ -1498,22 +1516,188 @@ def directed_review_for(
     return governing[-1] if governing else None
 
 
+def delegated_direction_target(
+    run_dir: Path, run: dict[str, Any], operation: str
+) -> dict[str, Any]:
+    """Resolve an exact frozen target; a direction changes transport, never delegated pins."""
+    if operation not in ROLE_OPERATIONS:
+        raise EvidenceError("invalid directed role operation")
+    selected = run["workflow"]["roles"][ROLE_OPERATIONS[operation]]
+    if selected["execution"] != "independent":
+        raise EvidenceError("directed delegated role requires an explicitly configured target")
+    document = yaml.safe_load((run_dir / "tools" / "kickoff.yaml").read_text())
+    try:
+        target = workflow.target(selected["model"], workflow.settings(document))
+    except workflow.WorkflowError as exc:
+        raise EvidenceError(str(exc)) from exc
+    return {**target, "effort": selected["effort"]}
+
+
+def validate_delegated_launch(
+    run_dir: Path,
+    run: dict[str, Any],
+    registration: dict[str, Any],
+    row: dict[str, Any],
+    previous: list[dict[str, Any]],
+) -> None:
+    """Validate coordinator-attested facts without claiming to authenticate the host."""
+    target = delegated_direction_target(run_dir, run, registration["operation"])
+    if (registration["harness"], registration["model"], registration["effort"]) != (
+        target["harness"],
+        target["selector"],
+        target["effort"],
+    ):
+        raise EvidenceError("directed delegated registration differs from frozen target")
+    direction = directed_review_for(
+        load_directed_reviews(run_dir), registration["operation"], registration["attempt"]
+    )
+    expected_posture = (
+        direction.get("coder_posture", "workspace-write")
+        if registration["role"] == "coder"
+        else "read-only"
+    )
+    if (
+        row["observed_model"] != target["model"]
+        or row["observed_effort"] != target["effort"]
+        or row["posture"] != expected_posture
+    ):
+        raise EvidenceError(
+            "directed delegated launch routing or effective posture mismatch/unknown"
+        )
+    binding = row.get("delegated_binding")
+    fields = {
+        "phase",
+        "worker_id",
+        "result_worker_id",
+        "coordinator_id",
+        "result_sha256",
+        "result_evidence_sha256",
+        "dispatch_candidate_id",
+        "return_candidate_id",
+    }
+    if not isinstance(binding, dict) or set(binding) != fields:
+        raise EvidenceError("directed delegated launch requires its worker/result binding")
+    if binding["phase"] != run["phase"] or any(
+        not isinstance(binding[k], str) or not binding[k].strip() or binding[k] == "unknown"
+        for k in fields
+    ):
+        raise EvidenceError("directed delegated worker/result identity or phase mismatch")
+    dispatches = [
+        d
+        for d in load_role_dispatches_lenient(run_dir)
+        if (d["operation"], d["attempt"]) == (row["operation"], row["attempt"])
+    ]
+    if len(dispatches) != 1 or not dispatches[0]["accepted"]:
+        raise EvidenceError("directed delegated result requires its accepted terminal dispatch")
+    dispatch = dispatches[0]
+    if any(
+        binding[k] != dispatch[k] or not CANDIDATE_ID.fullmatch(binding[k])
+        for k in ("dispatch_candidate_id", "return_candidate_id")
+    ):
+        raise EvidenceError("directed delegated result candidate mismatch")
+
+    def identity(value: Any) -> dict[str, str]:
+        if isinstance(value, str):
+            try:
+                value = json.loads(value)
+            except (ValueError, TypeError):
+                raise EvidenceError(
+                    "directed delegated worker identity must be an exact address"
+                ) from None
+        if (
+            not isinstance(value, dict)
+            or set(value) != {"harness", "machine_id", "session_id"}
+            or any(
+                not isinstance(v, str) or not v.strip() or v.lower() == "unknown"
+                for v in value.values()
+            )
+        ):
+            raise EvidenceError("directed delegated worker identity must be an exact address")
+        return value
+
+    worker = identity(binding["worker_id"])
+    coordinator = identity(binding["coordinator_id"])
+    returned_worker = identity(binding["result_worker_id"])
+    if (
+        worker == coordinator
+        or worker != returned_worker
+        or worker["harness"] != registration["harness"]
+    ):
+        raise EvidenceError("directed delegated worker/result identity mismatch")
+    if any(
+        old["operation"] != row["operation"]
+        and identity(old["delegated_binding"]["worker_id"]) == worker
+        for old in previous
+    ):
+        raise EvidenceError("directed delegated roles require independent workers")
+    launch = load_json(run_dir / "retained-artifacts" / row["launch_evidence_sha256"])
+    if not isinstance(launch, dict):
+        raise EvidenceError("directed delegated launch evidence must be an object")
+    effective = launch.get("effective", {})
+    sandbox = {
+        "read-only": "readOnly",
+        "workspace-write": "workspaceWrite",
+        "danger-full-access": "dangerFullAccess",
+    }[expected_posture]
+    if (
+        not isinstance(effective, dict)
+        or identity(launch.get("address")) != worker
+        or effective.get("model") != target["model"]
+        or effective.get("effort") != target["effort"]
+        or effective.get("sandbox") != sandbox
+        or launch.get("mismatches") != []
+    ):
+        raise EvidenceError(
+            "directed delegated retained effective posture/routing mismatch or unknown"
+        )
+    evidence_digest = binding["result_evidence_sha256"]
+    if not CANDIDATE_ID.fullmatch(evidence_digest):
+        raise EvidenceError("invalid directed delegated result evidence digest")
+    evidence_path = run_dir / "retained-artifacts" / evidence_digest
+    if (
+        not evidence_path.is_file()
+        or hashlib.sha256(evidence_path.read_bytes()).hexdigest() != evidence_digest
+    ):
+        raise EvidenceError("directed delegated result evidence missing or altered")
+    response = load_json(evidence_path)
+    if (
+        not isinstance(response, dict)
+        or identity(response.get("sender")) != worker
+        or not isinstance(response.get("body"), str)
+        or hashlib.sha256(response["body"].encode()).hexdigest() != binding["result_sha256"]
+    ):
+        raise EvidenceError("directed delegated returned worker/result bytes mismatch")
+    digest = binding["result_sha256"]
+    if not CANDIDATE_ID.fullmatch(digest):
+        raise EvidenceError("invalid directed delegated result digest")
+    retained = run_dir / "retained-artifacts" / digest
+    if (
+        not retained.is_file()
+        or not retained.read_bytes().strip()
+        or hashlib.sha256(retained.read_bytes()).hexdigest() != digest
+    ):
+        raise EvidenceError("directed delegated result bytes missing or altered")
+
+
 def load_directed_launches(run_dir: Path) -> dict[tuple[str, int], dict[str, Any]]:
-    """What the primary attests about a launch the tool did not witness."""
+    """What the coordinator attests about a launch the tool did not witness."""
     file = run_dir / "directed-review-launches.jsonl"
     rows: dict[tuple[str, int], dict[str, Any]] = {}
     if not file.exists():
         return rows
     directions = load_directed_reviews(run_dir)
+    run = load_json(run_dir / "run.json")
+    delegated = run["workflow"]["mode"] == "delegated"
     registrations = {
         (item.get("operation"), item.get("attempt")): item
         for item in load_jsonl(run_dir / "role-attempts.jsonl")
     }
     for row in load_jsonl(file):
         if (
-            set(row) != DIRECTED_LAUNCH_FIELDS
+            set(row) != DIRECTED_LAUNCH_FIELDS | ({"delegated_binding"} if delegated else set())
             or row.get("schema_version") != SCHEMA_VERSION
             or row.get("posture") not in DIRECTED_POSTURES
+            or (not delegated and row.get("posture") in {"workspace-write", "danger-full-access"})
             or any(
                 not isinstance(row.get(k), str) or not row[k].strip()
                 for k in ("observed_model", "observed_effort")
@@ -1540,8 +1724,47 @@ def load_directed_launches(run_dir: Path) -> dict[tuple[str, int], dict[str, Any
                 raise EvidenceError(
                     "directed-launch attestation's retained evidence is missing or altered"
                 )
+        if delegated:
+            validate_delegated_launch(run_dir, run, registration, row, list(rows.values()))
         rows[key] = row
     return rows
+
+
+def require_delegated_result(
+    run_dir: Path,
+    operation: str,
+    source: Path | None,
+    *,
+    span_id: str | None = None,
+) -> None:
+    """A directed role's consumer uses the exact returned artifact, never a substitute."""
+    if load_json(run_dir / "run.json")["workflow"]["mode"] != "delegated":
+        return
+    directions = load_directed_reviews(run_dir)
+    if not any(row["operation"] == operation for row in directions):
+        return
+    dispatches = [
+        row
+        for row in load_role_dispatches_lenient(run_dir)
+        if row["operation"] == operation
+        and row["accepted"]
+        and (span_id is None or row["intelligence_span_id"] == span_id)
+    ]
+    if not dispatches:
+        raise EvidenceError("directed delegated result has no accepted dispatch")
+    dispatch = max(dispatches, key=lambda row: row["attempt"])
+    key = (operation, dispatch["attempt"])
+    if directed_review_for(directions, *key) is None:
+        raise EvidenceError("directed delegated consumer has no accepted directed attempt")
+    require_directed_launch(run_dir, *key)
+    launch = load_directed_launches(run_dir)[key]
+    if (
+        source is None
+        or not source.is_file()
+        or hashlib.sha256(source.read_bytes()).hexdigest()
+        != launch["delegated_binding"]["result_sha256"]
+    ):
+        raise EvidenceError("directed delegated consumer result does not match returned bytes")
 
 
 def directed_review_summary(run_dir: Path) -> list[dict[str, Any]]:
@@ -1624,6 +1847,12 @@ def validate_role_record(
                     "directed for this task is recorded first with "
                     "record-owner-directed-review; nothing else changes the frozen reviewer."
                 )
+    elif direction := directed_review_for(directions or [], operation, record.get("attempt")):
+        selected = run["workflow"]["roles"].get(record.get("role"), {})
+        if any(record.get(k) != direction[k] for k in ("harness", "model", "effort")) or any(
+            record.get(k) != selected.get(k) for k in ("model", "effort")
+        ):
+            raise EvidenceError("role differs from frozen delegated direction")
     if operation not in ROLE_OPERATIONS or record.get("role") != ROLE_OPERATIONS[operation]:
         raise EvidenceError("role-attempt operation and role do not agree")
     if record.get("harness") not in ROLE_HARNESSES:
@@ -1805,8 +2034,21 @@ def command_record_owner_directed_review(arguments: argparse.Namespace) -> None:
         run["telemetry_root_span_id"],
         open_required=True,
     )
-    if run["workflow"]["mode"] != "primary":
-        raise EvidenceError("an owner-directed review belongs to primary-mode advice")
+    if run["workflow"]["mode"] == "primary":
+        if arguments.operation not in REVIEW_OPERATIONS:
+            raise EvidenceError("primary mode only directs independent review instances")
+    else:
+        target = delegated_direction_target(arguments.run_dir, run, arguments.operation)
+        if (arguments.harness, arguments.model, arguments.effort) != (
+            target["harness"],
+            target["selector"],
+            target["effort"],
+        ):
+            raise EvidenceError("owner direction must preserve the frozen delegated target")
+    if arguments.coder_posture is not None and (
+        run["workflow"]["mode"] != "delegated" or arguments.operation != "role.implement"
+    ):
+        raise EvidenceError("a scoped coder posture applies only to a delegated coder")
     evidence = load_json(arguments.owner_evidence)
     existing = load_directed_reviews(arguments.run_dir)
     attempts = [
@@ -1834,6 +2076,8 @@ def command_record_owner_directed_review(arguments: argparse.Namespace) -> None:
         "scope": arguments.scope,
         "owner_evidence": evidence,
     }
+    if arguments.coder_posture is not None:
+        record["coder_posture"] = arguments.coder_posture
     try:
         validate_directed_reviews([*existing, record])
     except EvidenceError:
@@ -1842,15 +2086,21 @@ def command_record_owner_directed_review(arguments: argparse.Namespace) -> None:
             "exact scope and attributable owner evidence (source, reference, statement)"
         ) from None
     append_jsonl(arguments.run_dir / "owner-directed-reviews.jsonl", record)
-    print(
-        f"OWNER-DIRECTED REVIEW RECORDED {arguments.operation} from attempt {from_attempt}; "
-        "the reviewer changes, the pass budget and every evidence join do not"
-    )
+    if run["workflow"]["mode"] == "primary":
+        print(
+            f"OWNER-DIRECTED REVIEW RECORDED {arguments.operation} from attempt {from_attempt}; "
+            "the reviewer changes, the pass budget and every evidence join do not"
+        )
+    else:
+        print(
+            f"OWNER-DIRECTED ROLE RECORDED {arguments.operation} from attempt {from_attempt}; "
+            "frozen target and evidence joins unchanged"
+        )
 
 
 def command_attest_directed_launch(arguments: argparse.Namespace) -> None:
     """Retain what the primary observed of a launch this tool did not perform."""
-    validate_run_dir(arguments.run_dir)
+    run = validate_run_dir(arguments.run_dir)
     run_dir = arguments.run_dir.resolve()
     registration = load_json(arguments.registration)
     key = (registration.get("operation"), registration.get("attempt"))
@@ -1873,26 +2123,66 @@ def command_attest_directed_launch(arguments: argparse.Namespace) -> None:
         if not data.strip():
             raise EvidenceError("launch evidence and prompt must be nonempty files")
         digests[label] = retain_evidence(run_dir, data)
-    append_jsonl(
-        run_dir / "directed-review-launches.jsonl",
-        {
-            "schema_version": SCHEMA_VERSION,
-            "recorded_at": now(),
-            "operation": key[0],
-            "attempt": key[1],
-            "registration_sha256": _registration_digest(registration),
-            **digests,
-            "observed_model": arguments.observed_model,
-            "observed_effort": arguments.observed_effort,
-            "posture": arguments.posture,
-        },
-    )
+    record = {
+        "schema_version": SCHEMA_VERSION,
+        "recorded_at": now(),
+        "operation": key[0],
+        "attempt": key[1],
+        "registration_sha256": _registration_digest(registration),
+        **digests,
+        "observed_model": arguments.observed_model,
+        "observed_effort": arguments.observed_effort,
+        "posture": arguments.posture,
+    }
+    if run["workflow"]["mode"] == "primary" and arguments.posture in {
+        "workspace-write",
+        "danger-full-access",
+    }:
+        raise EvidenceError("invalid directed-launch posture for primary review")
+    if run["workflow"]["mode"] == "delegated":
+        if arguments.result is None or arguments.result_evidence is None:
+            raise EvidenceError("directed delegated launch requires retained result bytes")
+        result = arguments.result.read_bytes()
+        if not result.strip():
+            raise EvidenceError("directed delegated result is empty")
+        matches = [
+            d
+            for d in load_role_dispatches_lenient(run_dir)
+            if (d["operation"], d["attempt"]) == key
+        ]
+        if len(matches) != 1:
+            raise EvidenceError("directed delegated result requires its terminal dispatch")
+        dispatch = matches[0]
+        record["delegated_binding"] = {
+            "phase": run["phase"],
+            "worker_id": arguments.worker_id,
+            "result_worker_id": arguments.result_worker_id,
+            "coordinator_id": arguments.coordinator_id,
+            "result_sha256": retain_evidence(run_dir, result),
+            "result_evidence_sha256": retain_evidence(
+                run_dir, arguments.result_evidence.read_bytes()
+            ),
+            "dispatch_candidate_id": dispatch["dispatch_candidate_id"],
+            "return_candidate_id": dispatch["return_candidate_id"],
+        }
+        validate_delegated_launch(
+            run_dir,
+            run,
+            registration,
+            record,
+            list(load_directed_launches(run_dir).values()),
+        )
+    append_jsonl(run_dir / "directed-review-launches.jsonl", record)
     load_directed_launches(run_dir)
     for field, observed in (
         ("model", arguments.observed_model),
         ("effort", arguments.observed_effort),
     ):
-        if observed != "unknown" and observed != registration[field]:
+        if (
+            run["workflow"]["mode"] == "primary"
+            and observed != "unknown"
+            and observed != registration[field]
+        ):
             print(
                 f"kickoff-evidence: the launcher reported {field} {observed!r}; the "
                 f"registration says {registration[field]!r}. Both are kept. State in the "
@@ -2327,6 +2617,11 @@ def validate_reviewed_bookkeeping(
 
 def command_capture_change(arguments: argparse.Namespace) -> None:
     run = validate_run_dir(arguments.run_dir)
+    require_delegated_result(
+        arguments.run_dir,
+        "role.implement",
+        arguments.metadata or arguments.metadata_artifact,
+    )
     root = Path(run["repository_root"])
     reviewed = load_json(arguments.run_dir / "reviewed-candidate.json")
     validate_candidate_manifest(reviewed)
@@ -2456,6 +2751,7 @@ def command_mark_reviewed(arguments: argparse.Namespace) -> None:
 
 def command_capture_plan(arguments: argparse.Namespace) -> None:
     run = validate_run_dir(arguments.run_dir)
+    require_delegated_result(arguments.run_dir, "role.plan", arguments.plan)
     root = Path(run["repository_root"])
     if not arguments.plan.is_file():
         raise EvidenceError(f"plan artifact does not exist: {arguments.plan}")
@@ -2829,7 +3125,8 @@ def validate_raw_advice(run_dir: Path, reports: list[dict[str, Any]]) -> None:
     for report in reports:
         if "raw_artifact_sha256" in report:
             verify_retained_evidence(
-                Path(report.get("source_run", str(run_dir))), report["raw_artifact_sha256"]
+                Path(report.get("source_run", str(run_dir))),
+                report["raw_artifact_sha256"],
             )
 
 
@@ -3397,6 +3694,12 @@ def command_ingest_findings(arguments: argparse.Namespace) -> None:
             f"candidate mismatch: expected {expected_candidate}, found {current['candidate_id']}"
         )
     source_path = arguments.input if arguments.input else arguments.artifact
+    require_delegated_result(
+        arguments.run_dir,
+        "role.plan-review" if arguments.kind == "plan" else "role.code-review",
+        source_path,
+        span_id=arguments.review_span_id,
+    )
     artifact_sha256 = retain_evidence(arguments.run_dir, source_path.read_bytes())
     retained = arguments.run_dir / "retained-artifacts" / artifact_sha256
     incoming_document = load_json(retained) if arguments.input else read_role_artifact(retained)
@@ -5973,7 +6276,11 @@ def command_verify_completion(arguments: argparse.Namespace) -> int:
             git("check-ref-format", "refs/heads/" + target)
             present = (
                 git(
-                    "show-ref", "--verify", "--quiet", "refs/heads/" + target, absent_ok=True
+                    "show-ref",
+                    "--verify",
+                    "--quiet",
+                    "refs/heads/" + target,
+                    absent_ok=True,
                 ).returncode
                 == 0
             )
@@ -6113,7 +6420,10 @@ def command_audit_phase_acceptance(arguments: argparse.Namespace) -> None:
 
 
 def _validate_phase_close(
-    root: Path, phase: str, ledger: Path | None = None, next_marker_reason: str | None = None
+    root: Path,
+    phase: str,
+    ledger: Path | None = None,
+    next_marker_reason: str | None = None,
 ) -> None:
     state = multioperator.validate(root)
     if phase not in state["heads"]:
@@ -6261,7 +6571,12 @@ def command_close(arguments: argparse.Namespace) -> int:
             multioperator.append(root, custody["owner"], body, now(), idempotency_key=identifier)
             atomic_json(
                 closure_path,
-                {**request, "closure_id": identifier, "status": "complete", "completed_at": now()},
+                {
+                    **request,
+                    "closure_id": identifier,
+                    "status": "complete",
+                    "completed_at": now(),
+                },
             )
         if transition:
             multioperator.apply_completion(
@@ -6362,13 +6677,18 @@ def build_parser() -> argparse.ArgumentParser:
 
     directed = subparsers.add_parser("record-owner-directed-review")
     add_run_dir(directed)
-    directed.add_argument("--operation", choices=sorted(REVIEW_OPERATIONS), required=True)
+    directed.add_argument("--operation", choices=sorted(ROLE_OPERATIONS), required=True)
     directed.add_argument("--harness", choices=sorted(ROLE_HARNESSES - {"native"}), required=True)
     directed.add_argument("--model", required=True)
     directed.add_argument("--effort")
     directed.add_argument("--launcher", required=True, help="what started the reviewer")
     directed.add_argument("--scope", required=True, help="the exact task the direction covers")
     directed.add_argument("--owner-evidence", type=Path, required=True)
+    directed.add_argument(
+        "--coder-posture",
+        choices=("workspace-write", "danger-full-access"),
+        help="explicit task-scoped owner ruling for the delegated coder only",
+    )
     directed.set_defaults(handler=command_record_owner_directed_review)
 
     attested = subparsers.add_parser("attest-directed-launch")
@@ -6379,6 +6699,19 @@ def build_parser() -> argparse.ArgumentParser:
     attested.add_argument("--observed-model", required=True, help="as reported, or 'unknown'")
     attested.add_argument("--observed-effort", required=True, help="as reported, or 'unknown'")
     attested.add_argument("--posture", choices=DIRECTED_POSTURES, required=True)
+    attested.add_argument(
+        "--worker-id", help="observed independent worker identity (delegated only)"
+    )
+    attested.add_argument(
+        "--result-worker-id", help="observed returning worker identity (delegated only)"
+    )
+    attested.add_argument("--coordinator-id", help="observed coordinator identity (delegated only)")
+    attested.add_argument("--result", type=Path, help="exact returned artifact (delegated only)")
+    attested.add_argument(
+        "--result-evidence",
+        type=Path,
+        help="retained returning sender/body facts (delegated only)",
+    )
     attested.set_defaults(handler=command_attest_directed_launch)
 
     role_validate = subparsers.add_parser("validate-role-attempt")

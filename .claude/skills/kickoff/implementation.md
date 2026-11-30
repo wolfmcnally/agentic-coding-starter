@@ -13,6 +13,8 @@ Read this resource before executing its branch. Enter through [SKILL.md](SKILL.m
 
 ### Step 5: Implement
 
+A task-specific owner-directed delegated coder or critic follows [dispatch’s directed-role procedure](dispatch.md) in place of the ordinary direct venue launch below. Keep the frozen roles, actual posture and returned artifact binding; the implementation/critique and gate requirements do not change.
+
 **Native venue** (coder unpinned, per Step 0a): delegate implementation to the `phase-coder` agent. Pass it:
 
 - The approved plan (full text, including any explicitly optional Observations from the plan-reviewer appended as advice).
