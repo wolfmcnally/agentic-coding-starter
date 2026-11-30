@@ -52,6 +52,14 @@ MIT is the intended license for original work the owner can license that way. A 
 
 The public artifact review includes package contents and metadata as well as source. Release archives, executable builds, documentation output and hosting allowlists should be inspected as the exact artifacts proposed for distribution, with digests and expected contents recorded. A successful local build alone does not establish that the uploaded archive, generated source download or hosted site contains those same reviewed bytes.
 
+## Documentation is part of a public release
+
+Operator direction, as of and retrieved 2026-11-30: making the documentation pages live belongs to the open-source release process. When a released public GitHub project has an mdBook manual, its release procedure includes building its exact candidate, auditing only the generated site artifact, publishing it through an already approved Pages workflow and verifying it as an anonymous reader. A source tag or hosted release alone is not completion of that documentation obligation. A manual workflow dispatch is sufficient; continuous deployment is not required. Missing destination or permission authority is reported explicitly rather than inferred from the release request. Projects without mdBook, projects on another host and nonpublic projects retain their existing paths.
+
+The root README and every published open-source package's own README need prominent absolute links to the hosted mdBook. Release qualification reads the actual README members in the built and published registry artifacts, not just source or a monorepo root, and checks their links anonymously. Omitted READMEs, removed URLs and repo-relative source links are corrected at the affected package, not waived. Non-GitHub hosting keeps the link obligation without a hosting migration; nonpublic/non-mdBook/no-registry applicability is recorded explicitly.
+
+The site needs repository-subpath chapter links and assets, working deep pages/search/404, and no private source, preview URLs, secrets or operational content in generated search/print or other assets. Build and deploy use separate least-scoped permissions; only audited generated output is uploaded. The release record distinguishes local build, exact hosted candidate, terminal workflow and anonymous readback. This publication requirement neither authorizes a history transition nor changes the draft's separate irreversible-action boundaries.
+
 ## Shape of the exact reviewed release plan
 
 The later operational plan should resolve these items for a particular release, without turning this draft into standing permission to execute it:

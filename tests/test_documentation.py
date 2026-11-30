@@ -251,3 +251,48 @@ def test_release_ci_requires_committed_publication_identity(
     monkeypatch.setattr(docs, "run", lambda *args, **kwargs: "different-candidate")
     assert docs.main(["check", "--release"], root=tmp_path) == 1
     assert len(builds) == 1, "unvalidated dispatched commit reached publication build"
+
+
+def test_public_release_requires_verified_docs_and_output_only_workflows() -> None:
+    """A release cannot silently omit docs or widen the workflow upload/grants."""
+    import yaml
+
+    root = Path(__file__).resolve().parents[1]
+    policy = (root / "policies/software-documentation.md").read_text()
+    assert (
+        "A public GitHub release with an mdBook manual is incomplete until its built "
+        "documentation is live on GitHub Pages and verified anonymously."
+    ) in policy, "RELEASE DOCS COMPLETION OBLIGATION LOST"
+    assert (
+        "Every published open-source package's README must prominently link to the "
+        "absolute hosted mdBook URL." in policy
+    ), "PACKAGE HOSTED README LINK OBLIGATION LOST"
+    assert (
+        "Inspect the README bytes shipped inside each downloaded package/archive at the "
+        "exact published version" in policy
+    ), "PUBLISHED PACKAGE README READBACK LOST"
+    import tomllib
+
+    hosted = tomllib.loads((root / "documentation.toml").read_text())["deploy"]["url"]
+    opening = (root / "README.md").read_text().split("\n## ", 1)[0]
+    assert f"]({hosted})" in opening, "ROOT README LOST PROMINENT HOSTED MANUAL LINK"
+    for path in (".claude/skills/docs/SKILL.md", "policies/starter-releases.md"):
+        assert (
+            "software-documentation.md#public-release-documentation" in (root / path).read_text()
+        ), "RELEASE CALLER DISCONNECTED FROM DOCS PROCEDURE"
+    for path in ("manual/github-pages.yml", ".github/workflows/docs-pages.yml"):
+        workflow = yaml.load((root / path).read_text(), Loader=yaml.BaseLoader)
+        assert workflow["permissions"] == {"contents": "read"}, "PAGES BUILD GRANTS WIDENED"
+        build = workflow["jobs"]["build"]
+        deploy = workflow["jobs"]["deploy"]
+        assert "permissions" not in build, "PAGES BUILD GRANTS WIDENED"
+        assert deploy["permissions"] == {"pages": "write", "id-token": "write"}, (
+            "PAGES DEPLOY GRANTS WIDENED"
+        )
+        assert deploy["needs"] == "build", "PAGES DEPLOY LOST VALIDATED BUILD DEPENDENCY"
+        upload = [
+            step for step in build["steps"] if "upload-pages-artifact@" in step.get("uses", "")
+        ]
+        assert len(upload) == 1 and upload[0]["with"] == {"path": ".kickoff/manual"}, (
+            "PAGES UPLOAD ESCAPED GENERATED ARTIFACT"
+        )

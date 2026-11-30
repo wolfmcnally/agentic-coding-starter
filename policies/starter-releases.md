@@ -20,6 +20,8 @@ Begin release preparation with `./bin/check-release-worktrees`, and run it again
 
 The operator expressly authorized creation and existing-remote delivery of `v1.0.0` for this batch after qualification. This grant is exhausted by that release. Future tag creation/publication remains operator-owned unless separately authorized; routine commit/push authority is unchanged. A release tag does not authorize hosted release assets, package publication, visibility changes, history replacement or new credentials.
 
+Starter's public mdBook manual follows [public release documentation](software-documentation.md#public-release-documentation). After the signed tag and hosted source release are verified, publish the exact released candidate through the already approved Pages workflow and verify the hosted manual anonymously. This is part of release completion; source/tag delivery alone does not certify documentation publication. The existing manual dispatch route suffices and continuous deployment remains separately controlled. No new grant or setting change is authorized by this policy.
+
 ## Recipient taxonomy and factual provenance
 
 - **`outside`:** a repository established to have never adopted the Starter methodology. It can enter through `teach <recipient>` from Starter or the equivalent `learn <starter>` from that recipient, under the same concrete plan approval and adoption procedure.

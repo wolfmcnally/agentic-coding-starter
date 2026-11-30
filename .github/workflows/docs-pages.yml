@@ -1,3 +1,5 @@
+# Manual dispatch also serves the public release procedure: build the exact candidate,
+# upload only audited generated output, then verify the public site anonymously.
 # Owner-approved Starter publication; continuous deployment defaults off.
 name: Documentation Pages
 on:

@@ -1,3 +1,5 @@
+# Manual dispatch also serves the public release procedure: build the exact candidate,
+# upload only audited generated output, then verify the public site anonymously.
 # Prepared template only. Installing this file under .github/workflows requires
 # exact owner approval of the deploy permissions and Pages/environment setup.
 name: Documentation Pages

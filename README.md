@@ -1,6 +1,9 @@
 # Wolf's Agentic Coding Starter Kit
 
-Methodology work is primary one-shot with commit/push authority after required checks, including teach/learn, without delegated planning/coding or independent review. Product work defaults to eligible-primary planning/coding with bounded advisory review, preferring a permitted cross-provider adviser. Single-provider users get independent same-model instances; constrained primaries retain the delegated approval workflow. See `policies/review-lanes.md` and `policies/role-models.md`.
+Coding agents lose decisions between sessions, repeat mistakes and can mistake plausible output for proved work. Starter keeps the project’s agreements, evidence and repeatable checks in the repository so each session can continue from verified state.
+
+**[Read the published manual](https://wolfmcnally.github.io/agentic-coding-starter/)**
+
 
 
 *An opinionated starting point for building software with AI coding agents.*
@@ -24,6 +27,8 @@ Coding agents are good at producing plausible plans, plausible code, and plausib
 Without a durable project structure, decisions disappear with the conversation, the author grades their own work, and the same mistakes return. This kit moves the important state into files, separates creation from review, and turns failures into lessons that later sessions can use.
 
 ## How the methodology works
+
+Methodology work is primary one-shot with commit/push authority after required checks, including teach/learn, without delegated planning/coding or independent review. Product work defaults to eligible-primary planning/coding with bounded advisory review, preferring a permitted cross-provider adviser. Single-provider users get independent same-model instances; constrained primaries retain the delegated approval workflow. See `policies/review-lanes.md` and `policies/role-models.md`.
 
 The complete methodology has [eleven steps](briefs/methodology.md). Four stages are enough to understand the working loop.
 

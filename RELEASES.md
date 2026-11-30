@@ -1,5 +1,17 @@
 # Starter Releases
 
+## 1.10.2 — 2026-11-30
+
+Completes the public release procedure: a public GitHub project with an mdBook manual publishes its audited generated documentation through an already approved Pages workflow and verifies it anonymously before claiming release completion. The root README and every published package's own README must prominently link to the absolute hosted manual, including the actual README bytes shipped inside downloaded registry artifacts. The recipe preserves repository-subpath links/assets, least-scoped permissions, private-source/secret/preview exclusions and existing non-mdBook/non-GitHub/nonpublic routes. Manual deployment suffices; no continuous-deployment switch, new grant or new deploy engine is required. Starter's root README now prominently links to its hosted manual.
+
+This batch also includes the already delivered repairs to the optional directed-role and preflight routes: delegated roles keep their frozen pins, independent worker/result identities and actual observed posture, and an opt-in externally launched hidden-file challenge produces the existing preflight receipt without pretending a direct CLI was tested. A known broader coder posture requires an explicit task-scoped owner ruling; read-only roles and direct launches remain unchanged. These repairs were qualified with synthetic fixtures, not a claim of live host authentication or recipient adoption. The operator explicitly requested a patch release for this completed batch. No recipient is inferred upgraded, and the isolated example package is not published as a registry package.
+
+Transfers:
+
+- **Public release documentation and shipped package README links:** `policies/software-documentation.md`, `.claude/skills/docs/SKILL.md`, `briefs/open-source-releases.md`, `manual/src/documentation.md`, the generic `manual/github-pages.yml` recipe and its contract in `tests/test_documentation.py`. Adapt the recipient's existing documentation entry point, actual generated output, hosted URL, workflow and every published package README; verify actual registry artifacts with recipient-local evidence. Starter's installed workflow, root README and Starter-only release policy/notes are not copied as recipient identity or authority.
+- **Directed delegated role evidence repair:** `bin/kickoff-evidence` with `tests/test_kickoff_evidence.py`, `policies/orchestration-evidence.md` and the kickoff resources `dispatch.md`, `planning.md`, `implementation.md`, `preflight.md`. Preserve recipient routing and actual owner/posture evidence; synthetic fixtures are not native receipts.
+- **Optional externally launched preflight repair:** `bin/kickoff-config`, `bin/kickoff-evidence`, `tests/test_kickoff_config.py`, `policies/role-models.md`, kickoff `preflight.md`, `briefs/cross-agent-invocation.md` and the affected `bin/README.md` entries. Existing direct/no-integration use remains supported. Recipient-local raw evidence, proof admissions and witness ledgers never transfer as proof.
+
 ## 1.10.1 — 2026-11-30
 
 Fixes `stamp` rejecting empty or seed-only destinations because Finder left `.DS_Store` files. The preflight ignores those files at any depth and still refuses unrelated content. The stamped repository keeps a root Git ignore rule for `.DS_Store` files at every depth.
