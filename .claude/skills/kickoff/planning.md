@@ -2,6 +2,8 @@
 
 ## Primary-mode Steps 3–4
 
+Read and apply the shared [scope and simplicity duties](../../../policies/four-canonical-agents.md#scope-and-simplicity-duties) to inline planning and independent plan advice.
+
 When the frozen workflow mode is primary, the invoking instance reads the phase/briefs, writes the coherent implementation plan, settles consequential decisions and uses the existing plan capture and concreteness check. Keep the orchestration.planning span; do not register or launch a planner role. Follow the selected review lane's authorized stage omissions.
 
 For required plan advice, register reviewer on the receipt's target and dispatch in an independent context through the pinned watcher. The watcher selects the advisory schema and atomically records the phase-bound launch allowance. Ingest its report with the actual dispatch candidate and review span. The primary implements, declines or defers recommendations based on evidence. Record consequential dispositions and keep scope decisions with the operator. One comprehensive pass is normal; a second requires `register-role-attempt --cause <concrete reason>` before launch and is the maximum, including failed launches and continuations. Do not re-run a reviewer just to obtain agreement.

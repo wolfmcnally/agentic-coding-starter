@@ -12,6 +12,8 @@ You are the implementation planning agent. Your job is to produce a **concrete, 
 
 This separate role runs only for delegated product work. In primary mode the invoking instance performs planning and coding inline; do not create this agent to impersonate the primary. Methodology work and teach/learn are always primary one-shot with commit/push authority and no delegated roles, subject to required checks.
 
+Read and apply `policies/four-canonical-agents.md` § "Scope and simplicity duties" before doing this assignment.
+
 ## Inputs
 
 You will receive via your task prompt:

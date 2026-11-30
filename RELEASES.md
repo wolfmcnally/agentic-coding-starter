@@ -1,5 +1,13 @@
 # Starter Releases
 
+## 1.10.4 — 2026-11-30
+
+Makes scope discipline, DRY, YAGNI and KISS binding duties for planning and implementation, including inline primary work. Independent plan reviewers and code critics must sweep the authorized change for concrete scope creep, duplicated solutions, speculative behaviors and unjustified complexity, identifying affected locations and simpler in-scope alternatives. One shared role-policy section owns the rule; canonical role instructions and all dispatch paths require loading it. Existing advisory/delegated authority, review limits, permissions and delivery gates are unchanged. No new approval mechanism, fresh stamp or recipient rollout.
+
+Transfers:
+
+- **Binding scope and simplicity duties:** `policies/four-canonical-agents.md`, all four canonical `.claude/agents/` role bodies and their existing thin wrappers, kickoff resources `dispatch.md`, `planning.md` and `implementation.md`, `manual/src/workflow.md`, and the instruction-delivery contract in `tests/test_methodology_toolchain_contract.py`. Preserve recipient-local proof decisions and receipts; no inherited proof or live model-adherence claim.
+
 ## 1.10.3 — 2026-11-30
 
 Repairs phase discovery for new and adopted event-ledger projects. `plan/INDEX.md` links actual phase definitions with titles and context, points to authoritative lifecycle events and the existing status/render commands, and never maintains a competing status table. Migration output includes the converted phase links; an empty retrofit explains how to add and link authorized definitions while retaining narrative plans as history. Starter's own index now links its real definition and removes active pre-migration status/numbering instructions, preserving its dated retirement record. Legacy numeric/status input still uses its existing migration parser. No fresh stamp or recipient rollout is part of this repair. Release qualification also corrects an existing cancellation-test fixture race: it flushes the first chatter before signaling readiness, so cancellation cannot precede the output being tested. The production supervisor, assertions and deadlines are unchanged.

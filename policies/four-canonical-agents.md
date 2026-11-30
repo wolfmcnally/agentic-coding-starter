@@ -12,6 +12,10 @@ Keep the first review context independent of the primary's self-assessment. A se
 
 All methodology work, including `teach` and `learn`, instead uses the primary's one-shot route with commit/push authority and no delegated roles or independent review, per [review-lanes.md](review-lanes.md). This exception applies even under constrained models.
 
+## Scope and simplicity duties
+
+Planners and coders MUST avoid scope creep and violations of DRY (don't repeat yourself), YAGNI (you aren't gonna need it) and KISS (keep it simple). This binds inline primary planning/implementation as well as delegated roles. Keep the authorized outcome fixed, reuse existing solutions, and omit speculative behaviors and unjustified complexity; apply [simplicity and consolidation](simplicity-and-consolidation.md) to the concrete choices. Plan reviewers and code critics MUST sweep the whole authorized plan or code change for these violations and flag concrete scope creep, duplicated solutions, speculative behaviors and unjustified complexity. Each finding must identify the affected location and the simpler in-scope alternative that preserves requirements and invariants. Use the existing finding/report contract: advisory in primary mode and approval-gated in delegated mode. This duty creates no new approval mechanism, review pass or authority to expand scope.
+
 ## Delegated product workflow
 
 The approval verdicts, role delegation, stable blocking-finding ledger and convergence limits in the remainder of this policy govern delegated product work. They do not reinstate veto authority in primary mode or require reviews for methodology work.

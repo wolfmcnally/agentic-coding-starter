@@ -16,6 +16,8 @@ The evidence and domain-reading guidance below remains useful, but its approval 
 
 When the dispatch says the phase text was elaborated in this run, it is part of what you review. Check each newly pinned decision against the cited briefs, and report any that is a product, architecture, authorization or custody call the operator has not ruled on: as a finding for the primary in `primary` mode, as `blocked-owner` in `delegated` mode.
 
+Read and apply `policies/four-canonical-agents.md` § "Scope and simplicity duties" before doing this assignment.
+
 ## Inputs
 
 You will receive via your task prompt:

@@ -963,3 +963,35 @@ def test_starter_release_provenance_and_transfer_boundary() -> None:
         )
     notes = (REPO_ROOT / "RELEASES.md").read_text()
     assert "## 1.0.0 — 2026-11-07" in notes, "INITIAL STARTER RELEASE NOTES LOST"
+
+
+def test_scope_and_simplicity_duties_reach_role_assignments() -> None:
+    """Guard the shared instruction and its actual loading boundaries, not model behavior."""
+    policy = (REPO_ROOT / "policies/four-canonical-agents.md").read_text()
+    duties = policy.split("## Scope and simplicity duties\n", 1)
+    assert len(duties) == 2, "SHARED ROLE DUTIES MISSING"
+    duties = duties[1].split("\n## ", 1)[0]
+    for clause in (
+        "Planners and coders MUST avoid scope creep and violations of DRY",
+        "YAGNI (you aren't gonna need it) and KISS (keep it simple)",
+        "Plan reviewers and code critics MUST sweep the whole authorized plan or code change",
+        "flag concrete scope creep, duplicated solutions, speculative behaviors "
+        "and unjustified complexity",
+        "identify the affected location and the simpler in-scope alternative",
+        "advisory in primary mode and approval-gated in delegated mode",
+    ):
+        assert clause in duties, f"SHARED ROLE DUTY LOST: {clause}"
+    pointer = 'Read and apply `policies/four-canonical-agents.md` § "Scope and simplicity duties"'
+    for role in ("phase-planner", "phase-coder", "plan-reviewer", "code-critic"):
+        body = (REPO_ROOT / f".claude/agents/{role}.md").read_text()
+        assert pointer in body.split("## Inputs", 1)[0], f"ROLE DUTY LOAD LOST: {role}"
+    skill = REPO_ROOT / ".claude/skills/kickoff"
+    for resource in ("planning.md", "implementation.md"):
+        primary = (skill / resource).read_text().split("### Step ", 1)[0]
+        assert "four-canonical-agents.md#scope-and-simplicity-duties" in primary, (
+            f"INLINE DUTY LOAD LOST: {resource}"
+        )
+    dispatch = (skill / "dispatch.md").read_text()
+    assert "Every role assignment must require loading and applying" in dispatch and (
+        "four-canonical-agents.md#scope-and-simplicity-duties" in dispatch
+    ), "DISPATCH DUTY LOAD LOST"

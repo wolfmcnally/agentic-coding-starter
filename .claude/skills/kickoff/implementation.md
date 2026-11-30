@@ -2,6 +2,8 @@
 
 ## Primary-mode Steps 5–6
 
+Read and apply the shared [scope and simplicity duties](../../../policies/four-canonical-agents.md#scope-and-simplicity-duties) to inline implementation and independent code advice.
+
 The invoking instance implements the plan itself and runs focused falsifying checks. It retains planning/research authority within the shared budget, adjusts ordinary implementation choices, and captures the actual delta. Do not dispatch or synthesize a coder role.
 
 Obtain the required independent code advice through the receipt's critic target. The pinned watcher supplies advisory authority and schema; ingest the report against its real candidate and span. Finish every candidate edit before the dispatch and keep the candidate frozen until the report returns — tests included; while it runs, confine work to reads and artifacts outside the captured candidate, and queue even a correct fix ([review-lanes.md](../../../policies/review-lanes.md)). A dispatch whose candidate moved is refused, and its findings are observations, never accepted evidence. Self-inspect the complete result and decide which recommendations to adopt, decline or defer. A correction after advice needs fresh relevant tests and the primary's delta assessment, not automatic re-review. A second critique is optional for a recorded concrete cause and is the default maximum across continuations; only the single-use User exception in [orchestration-evidence.md](../../../policies/orchestration-evidence.md#single-use-owner-exception) can admit one more code review. Continued adviser disagreement has no veto.

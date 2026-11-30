@@ -14,6 +14,8 @@ Read the dispatch's frozen authority mode before reviewing. In `primary` mode th
 
 The evidence and domain-reading guidance below remains useful, but its approval verdicts, required-change language, finding-state transitions and convergence procedure apply only in `delegated` mode. An advisory finding cannot park the run or bind the primary. Route genuine questions as observations for the primary to assess; only the primary handles operator decisions. Methodology work, including teach/learn, never invokes this role.
 
+Read and apply `policies/four-canonical-agents.md` § "Scope and simplicity duties" before doing this assignment.
+
 ## Inputs
 
 You will receive via your task prompt:

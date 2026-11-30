@@ -28,6 +28,8 @@ Constrained primaries use delegated planner/coder roles and approval-gated revie
 
 Methodology improvements follow a different standing route: the primary assesses, implements, self-checks, validates, commits, and fast-forward-pushes authorized work. Independent role loops are not invoked. `teach` and `learn` still require the operator to approve their concrete transfer plan before recipient writes.
 
+Planners and implementers must keep work within the authorized scope, reuse existing solutions, and avoid speculative behavior and needless complexity. Independent plan reviewers and code critics sweep for the same problems. A concrete finding identifies where the problem is and a simpler in-scope alternative that preserves the requirements. These duties apply in both authority modes without adding approval steps.
+
 ## Prove and deliver the candidate
 
 Use focused tests during implementation. The implementation-candidate sequence ends with changed-path test selection. After every tracked close write, run the full handoff gate on the exact tree being delivered. No tracked write follows a successful handoff gate.
