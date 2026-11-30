@@ -304,8 +304,13 @@ Watcher diagnostics distinguish requested `model`/`effort` from optional `harnes
 
 ```bash
 ./bin/kickoff-config preflight --receipt "$RUN_DIR/role-preflight.json"
+```
+
+```bash
 ./bin/kickoff-config verify-preflight-receipt --receipt "$RUN_DIR/role-preflight.json"
 ```
+
+An authorized optional host can instead use `prepare-external-preflight --directory <path> --coordinator <JSON-address> --launcher <label> --scope <task>`, then `collect-external-preflight --directory <path> --observations <file> --receipt <path>` with actual correlated native observations. Follow [externally launched preflight](../policies/role-models.md#opt-in-externally-launched-preflight) for supported observations, the one-time hidden-file challenge, coder proof and scoped posture evidence. The normal direct route remains independent of any integration; init uses the same verifier with its additional `--for-init` checkout check.
 
 ```bash
 ./bin/kickoff-config render-command --role reviewer --venue codex --model sol --effort high --prompt-file /absolute/run/reviewer.prompt --required-output-file /absolute/run/reviewer.result

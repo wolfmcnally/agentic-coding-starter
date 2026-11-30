@@ -926,6 +926,7 @@ def command_init(arguments: argparse.Namespace) -> None:
             "verify-preflight-receipt",
             "--receipt",
             str(arguments.preflight_receipt),
+            "--for-init",
         ],
         cwd=root,
         capture_output=True,

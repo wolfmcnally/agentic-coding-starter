@@ -58,7 +58,7 @@ def run_manager(
         environment.update(extra_env)
     if (
         arguments
-        and arguments[0] == "preflight"
+        and arguments[0] in {"preflight", "prepare-external-preflight"}
         and (not (extra_env and "PATH" in extra_env) or os.pathsep in extra_env["PATH"])
     ):
         usage = config.parent / "llm-usage"
@@ -1326,3 +1326,284 @@ else:
         ), "READINESS PROBE GROUPING LOST: " + repr(
             (index, observed, rows, result.stderr, verified.stderr)
         )
+
+
+def test_external_preflight_binds_native_challenge_and_consumes_once(tmp_path: Path) -> None:
+    """Synthetic host observations qualify parsing/binding, never a live host."""
+    import copy
+    from datetime import UTC, datetime, timedelta
+
+    config = seeded_config(tmp_path)
+    doc = yaml.safe_load(config.read_text())
+    doc["workflow"]["mode"] = "delegated"
+    doc["workflow"]["allowed_harnesses"] = ["codex"]
+    doc["role_models"]["codex"] = {
+        role: {
+            "model": "astra" if role == "planner" else "sol",
+            "effort": "medium" if role == "critic" else "high",
+        }
+        for role in ("planner", "reviewer", "coder", "critic")
+    }
+    config.write_text(yaml.safe_dump(doc))
+    coordinator = {"harness": "codex", "machine_id": "fixture-machine", "session_id": "coordinator"}
+    with tempfile.TemporaryDirectory(
+        prefix="external-preflight-proof-", dir=ROOT / ".kickoff"
+    ) as scratch:
+        directory = Path(scratch) / "pending"
+        owner = Path(scratch) / "owner.json"
+        missing_owner = run_manager(
+            config,
+            "prepare-external-preflight",
+            "--directory",
+            str(directory),
+            "--coordinator",
+            json.dumps(coordinator),
+            "--launcher",
+            "synthetic supported host",
+            "--scope",
+            "one synthetic qualification",
+            "--coder-posture",
+            "danger-full-access",
+        )
+        assert missing_owner.returncode != 0 and "scoped owner evidence" in missing_owner.stderr, (
+            "UNAUTHORIZED CODER POSTURE ACCEPTED"
+        )
+        owner.write_text(
+            json.dumps(
+                {
+                    "source": "synthetic owner instruction",
+                    "reference": "fixture",
+                    "statement": "Use existing coder posture for this fixture only",
+                }
+            )
+        )
+        prepared = run_manager(
+            config,
+            "prepare-external-preflight",
+            "--directory",
+            str(directory),
+            "--coordinator",
+            json.dumps(coordinator),
+            "--launcher",
+            "synthetic supported host",
+            "--scope",
+            "one synthetic qualification",
+            "--coder-posture",
+            "danger-full-access",
+            "--owner-evidence",
+            str(owner),
+        )
+        assert prepared.returncode == 0, prepared.stderr
+        request = json.loads((directory / "request.json").read_text())
+        token = Path(request["probe_path"]).read_text()
+        observations = []
+        for index, target in enumerate(request["targets"]):
+            worker = {**coordinator, "session_id": f"worker-{index}"}
+            prompt = (directory / f"prompt-{index}.txt").read_text()
+            assert token not in prompt, "CHALLENGE DISCLOSED IN PROMPT"
+            sandbox = "dangerFullAccess" if target["write_enabled"] else "readOnly"
+            now = datetime.now(UTC).isoformat()
+            result = {"answer": "KICKOFF_PREFLIGHT_OK " + token, "toolchain": None}
+            if target["write_enabled"]:
+                result["toolchain"] = {
+                    "command": "./bin/python -c pass",
+                    "exit_code": 0,
+                    "stdout": "",
+                    "stderr": "",
+                }
+            assignment_id = hashlib.sha256(f"assignment-{index}".encode()).hexdigest()
+            observations.append(
+                {
+                    "launch": {
+                        "address": worker,
+                        "route": {"cwd": str(ROOT)},
+                        "launch": {
+                            "address": worker,
+                            "state": "created",
+                            "effective_source": "codex-thread-start",
+                            "effective": {
+                                "model": target["model"],
+                                "effort": target["effort"],
+                                "sandbox": sandbox,
+                                "sandbox_policy": {"type": sandbox},
+                                "approval_policy": "never",
+                            },
+                            "observed_at": now,
+                            "mismatches": [],
+                        },
+                    },
+                    "assignment": {
+                        "message_id": assignment_id,
+                        "envelope": {
+                            "sender": coordinator,
+                            "to": worker,
+                            "sent_at": now,
+                            "body": prompt,
+                        },
+                    },
+                    "response": {
+                        "envelope": {
+                            "sender": worker,
+                            "to": coordinator,
+                            "sent_at": now,
+                            "reply_to": assignment_id,
+                            "body": json.dumps(result),
+                        }
+                    },
+                }
+            )
+        evidence = Path(scratch) / "observations.json"
+        receipt = Path(scratch) / "receipt.json"
+
+        def collect(rows: list[dict]) -> subprocess.CompletedProcess[str]:
+            evidence.write_text(json.dumps(rows))
+            return run_manager(
+                config,
+                "collect-external-preflight",
+                "--directory",
+                str(directory),
+                "--observations",
+                str(evidence),
+                "--receipt",
+                str(receipt),
+            )
+
+        controls = []
+        for field, value in (
+            ("model", "wrong-model"),
+            ("effort", "low"),
+            ("sandbox", "unknown"),
+            ("approval_policy", "on-request"),
+        ):
+            bad = copy.deepcopy(observations)
+            bad[0]["launch"]["launch"]["effective"][field] = value
+            controls.append((bad, "effective routing/posture"))
+        bad = copy.deepcopy(observations)
+        bad[0]["launch"]["launch"]["observed_at"] = (
+            datetime.fromisoformat(request["created_at"]) - timedelta(seconds=1)
+        ).isoformat()
+        controls.append((bad, "stale or uncorrelated"))
+        bad = copy.deepcopy(observations)
+        bad[0]["response"]["envelope"]["reply_to"] = "0" * 64
+        controls.append((bad, "stale or uncorrelated"))
+        bad = copy.deepcopy(observations)
+        bad[0]["response"]["envelope"]["sender"] = coordinator
+        controls.append((bad, "stale or uncorrelated"))
+        bad = copy.deepcopy(observations)
+        result = json.loads(bad[0]["response"]["envelope"]["body"])
+        result["answer"] = "KICKOFF_PREFLIGHT_OK " + "0" * 64
+        bad[0]["response"]["envelope"]["body"] = json.dumps(result)
+        controls.append((bad, "challenge response refused"))
+        bad = copy.deepcopy(observations)
+        coder = next(i for i, t in enumerate(request["targets"]) if t["write_enabled"])
+        result = json.loads(bad[coder]["response"]["envelope"]["body"])
+        result["toolchain"]["exit_code"] = 1
+        bad[coder]["response"]["envelope"]["body"] = json.dumps(result)
+        controls.append((bad, "coder toolchain verification failed"))
+        bad = copy.deepcopy(observations)
+        old_worker = bad[1]["launch"]["address"]
+        shared_worker = bad[0]["launch"]["address"]
+        bad[1]["launch"]["address"] = shared_worker
+        bad[1]["launch"]["launch"]["address"] = shared_worker
+        bad[1]["assignment"]["envelope"]["to"] = shared_worker
+        bad[1]["response"]["envelope"]["sender"] = shared_worker
+        assert old_worker != shared_worker
+        controls.append((bad, "independent identity mismatch"))
+        controls.append((observations[:-1], "incomplete observations"))
+        for bad, reason in controls:
+            refused = collect(bad)
+            assert refused.returncode != 0 and reason in refused.stderr, (
+                "INVALID EXTERNAL QUALIFICATION ACCEPTED",
+                reason,
+                refused.stdout,
+                refused.stderr,
+            )
+            assert not receipt.exists() and Path(request["probe_path"]).exists()
+        original_request = (directory / "request.json").read_text()
+        changed_request = {**request, "candidate_id": "0" * 64}
+        (directory / "request.json").write_text(json.dumps(changed_request))
+        drifted = collect(observations)
+        assert drifted.returncode != 0 and "candidate changed" in drifted.stderr, (
+            "CANDIDATE DRIFT ACCEPTED"
+        )
+        (directory / "request.json").write_text(original_request)
+        old_request = {
+            **request,
+            "created_at": (datetime.now(UTC) - timedelta(seconds=300)).isoformat(),
+        }
+        (directory / "request.json").write_text(json.dumps(old_request))
+        slow = copy.deepcopy(observations)
+        earlier = (datetime.now(UTC) - timedelta(seconds=180)).isoformat()
+        slow[0]["launch"]["launch"]["observed_at"] = earlier
+        slow[0]["assignment"]["envelope"]["sent_at"] = earlier
+        late = collect(slow)
+        assert late.returncode != 0 and "preflight deadline" in late.stderr, (
+            "OVERDUE PREFLIGHT ACCEPTED"
+        )
+        (directory / "request.json").write_text(original_request)
+        accepted = collect(observations)
+        assert accepted.returncode == 0, ("EXTERNAL QUALIFICATION REFUSED", accepted.stderr)
+        assert not Path(request["probe_path"]).exists()
+        verified = run_manager(config, "verify-preflight-receipt", "--receipt", str(receipt))
+        assert verified.returncode == 0, verified.stderr
+        initial = run_manager(
+            config, "verify-preflight-receipt", "--receipt", str(receipt), "--for-init"
+        )
+        assert initial.returncode == 0, initial.stderr
+        saved_receipt = receipt.read_text()
+        drifted_receipt = json.loads(saved_receipt)
+        drifted_receipt["external"]["request"]["candidate_id"] = "0" * 64
+        receipt.write_text(json.dumps(drifted_receipt))
+        stale_init = run_manager(
+            config, "verify-preflight-receipt", "--receipt", str(receipt), "--for-init"
+        )
+        assert (
+            stale_init.returncode != 0 and "candidate changed before init" in stale_init.stderr
+        ), "STALE INIT QUALIFICATION ACCEPTED"
+        receipt.write_text(saved_receipt)
+        replay = collect(observations)
+        assert replay.returncode != 0 and "already consumed" in replay.stderr, (
+            "CHALLENGE REPLAY ACCEPTED"
+        )
+        saved = json.loads(receipt.read_text())
+        saved["external"]["observations"][0]["launch"]["launch"]["effective"]["sandbox"] = (
+            "dangerFullAccess"
+        )
+        receipt.write_text(json.dumps(saved))
+        mutated = run_manager(config, "verify-preflight-receipt", "--receipt", str(receipt))
+        assert mutated.returncode != 0, "MUTATED EXTERNAL RECEIPT ACCEPTED"
+        # The default needs no ruling and must still prove a bounded writer.
+        directory = Path(scratch) / "bounded"
+        default = run_manager(
+            config,
+            "prepare-external-preflight",
+            "--directory",
+            str(directory),
+            "--coordinator",
+            json.dumps(coordinator),
+            "--launcher",
+            "synthetic supported host",
+            "--scope",
+            "bounded writer qualification",
+        )
+        assert default.returncode == 0, default.stderr
+        request = json.loads((directory / "request.json").read_text())
+        token = Path(request["probe_path"]).read_text()
+        for index, observed in enumerate(observations):
+            now = datetime.now(UTC).isoformat()
+            launch = observed["launch"]["launch"]
+            launch["observed_at"] = now
+            if request["targets"][index]["write_enabled"]:
+                launch["effective"]["sandbox"] = "workspaceWrite"
+                launch["effective"]["sandbox_policy"]["type"] = "workspaceWrite"
+            observed["assignment"]["envelope"]["body"] = (
+                directory / f"prompt-{index}.txt"
+            ).read_text()
+            observed["assignment"]["envelope"]["sent_at"] = now
+            observed["response"]["envelope"]["sent_at"] = now
+            result = json.loads(observed["response"]["envelope"]["body"])
+            result["answer"] = "KICKOFF_PREFLIGHT_OK " + token
+            observed["response"]["envelope"]["body"] = json.dumps(result)
+        receipt = Path(scratch) / "bounded-receipt.json"
+        bounded = collect(observations)
+        assert bounded.returncode == 0, ("BOUNDED EXTERNAL QUALIFICATION REFUSED", bounded.stderr)

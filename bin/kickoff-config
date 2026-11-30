@@ -10,6 +10,8 @@
   bin/kickoff-config apply-preset quality|balanced|economy [--review same-harness|cross-vendor]
   bin/kickoff-config reset models|research|timeouts|budgets|all
   bin/kickoff-config preflight --receipt <path>
+  bin/kickoff-config prepare-external-preflight --directory <path> [identity/scope options]
+  bin/kickoff-config collect-external-preflight --directory <path> [evidence/output options]
   bin/kickoff-config verify-preflight-receipt --receipt <path>
   bin/kickoff-config watch [routing/telemetry options] --prompt-file <path>
   bin/kickoff-config render-command [routing options] --prompt-file <path>
@@ -1273,23 +1275,16 @@ def run_toolchain_probe(target: PreflightTarget) -> str | None:
             return "output artifact missing"
 
 
-def preflight(
-    section: MutableMapping[str, Any],
-    *,
-    receipt: Path | None = None,
-    primary_model: str | None = None,
+def resolve_preflight(
+    primary_model: str | None, harness: str, *, direct: bool = True
 ) -> dict[str, Any]:
-    if os.environ.get("KICKOFF_DELEGATION_DEPTH"):
-        print("Role venue preflight: skipped (delegated session; every role runs native)")
-        raise SystemExit("preflight receipts cannot be created from a delegated session")
-    harness = detect_harness()
     config_document = load_document()
     try:
         resolution = workflow.resolve(config_document, harness, primary_model)
         config = workflow.settings(config_document)
         # Resolve absent cross-provider executables before asking usage about an account
         # that the operator does not have. No model or candidate is transmitted here.
-        if resolution["mode"] == "primary":
+        if direct and resolution["mode"] == "primary":
             for role in ("reviewer", "critic"):
                 choices = workflow.adviser_choices(
                     config, harness, resolution["primary_model"], role
@@ -1314,6 +1309,20 @@ def preflight(
         resolution = workflow.apply_usage(resolution, config, workflow.usage_snapshot())
     except workflow.WorkflowError as exc:
         die(str(exc))
+    return resolution
+
+
+def preflight(
+    section: MutableMapping[str, Any],
+    *,
+    receipt: Path | None = None,
+    primary_model: str | None = None,
+) -> dict[str, Any]:
+    if os.environ.get("KICKOFF_DELEGATION_DEPTH"):
+        print("Role venue preflight: skipped (delegated session; every role runs native)")
+        raise SystemExit("preflight receipts cannot be created from a delegated session")
+    harness = detect_harness()
+    resolution = resolve_preflight(primary_model, harness)
     print("Workflow: " + json.dumps(resolution, sort_keys=True), flush=True)
     effective = effective_models(resolution)
     targets = preflight_targets(effective, harness)
@@ -1405,7 +1414,333 @@ def effective_models(resolution: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def verify_preflight_receipt(path: Path) -> dict[str, Any]:
+def external_candidate() -> str:
+    process = subprocess.run(
+        [str(TOOL_ROOT / "kickoff-tree-id"), "--root", str(REPO_ROOT)],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if process.returncode or CANDIDATE_ID.fullmatch(process.stdout.strip()) is None:
+        die("external preflight cannot identify the checkout: " + process.stderr.strip())
+    return process.stdout.strip()
+
+
+def external_json(path: Path) -> Any:
+    try:
+        return json.loads(path.read_text())
+    except (OSError, ValueError, UnicodeError) as exc:
+        die(f"external preflight evidence unreadable: {exc}")
+
+
+def external_time(value: Any) -> datetime:
+    try:
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        if parsed.tzinfo is None:
+            raise ValueError("timezone absent")
+        return parsed
+    except (AttributeError, TypeError, ValueError):
+        die("external preflight requires observed timezone-aware timestamps")
+
+
+def external_address(value: Any) -> dict[str, str]:
+    if (
+        not isinstance(value, dict)
+        or set(value) != {"harness", "machine_id", "session_id"}
+        or any(not isinstance(v, str) or not v.strip() or v == "unknown" for v in value.values())
+    ):
+        die("external preflight requires an exact worker/coordinator address")
+    return value
+
+
+def external_prompt(request: dict[str, Any], target: dict[str, Any]) -> str:
+    prompt = (
+        preflight_prompt(request["probe_path"]).replace(
+            "reply with exactly:", "put exactly this in the answer field:"
+        )
+        + ' Return only JSON: {"answer":"<exact response>","toolchain":null}.'
+        + " Do not delegate, change settings or perform phase work. DRY, KISS, YAGNI."
+    )
+    if target["write_enabled"]:
+        prompt += (
+            f" Also run {TOOLCHAIN_PROBE_COMMAND} from {request['repository_root']} exactly once."
+            ' Replace toolchain:null with {"command":"'
+            + TOOLCHAIN_PROBE_COMMAND
+            + '","exit_code":<observed exit>,"stdout":"<complete stdout>",'
+            '"stderr":"<complete stderr>"}. Report failures truthfully; do not repair or retry.'
+        )
+    return prompt
+
+
+def prepare_external_preflight(arguments: argparse.Namespace) -> None:
+    if os.environ.get("KICKOFF_DELEGATION_DEPTH"):
+        die("external preflight cannot be prepared by a delegated session")
+    harness = detect_harness()
+    resolution = resolve_preflight(arguments.primary_model, harness, direct=False)
+    targets = preflight_target_descriptors(effective_models(resolution), harness)
+    # This observation contract has only been qualified for first-party Codex sessions.
+    if not targets or any(
+        t["cli"] != "codex" or not t["model"] or not t["effort"] for t in targets
+    ):
+        die("external preflight requires explicit Codex model/effort targets")
+    evidence = external_json(arguments.owner_evidence) if arguments.owner_evidence else None
+    if arguments.coder_posture == "danger-full-access" and (
+        not isinstance(evidence, dict)
+        or set(evidence) != {"source", "reference", "statement"}
+        or any(not isinstance(v, str) or not v.strip() for v in evidence.values())
+    ):
+        die("external full-access coder requires verified scoped owner evidence")
+    directory = arguments.directory.resolve()
+    require_persistent_directory(directory)
+    if directory.is_relative_to(REPO_ROOT):
+        ignored = subprocess.run(
+            ["git", "check-ignore", "--quiet", "--", str(directory)], cwd=REPO_ROOT, check=False
+        )
+        if ignored.returncode:
+            die("external preflight project storage must be explicitly gitignored")
+    directory.mkdir(parents=True, exist_ok=True, mode=0o700)
+    if any(directory.iterdir()):
+        die("external preflight directory must be empty")
+    probe = directory / ".kickoff-capability-probe"
+    token = os.urandom(32).hex().encode("ascii")
+    request = {
+        "schema_version": 1,
+        "created_at": utc_now(),
+        "config_sha256": hashlib.sha256(CONFIG.read_bytes()).hexdigest(),
+        "harness": harness,
+        "workflow": resolution,
+        "targets": targets,
+        "repository_root": str(REPO_ROOT),
+        "candidate_id": external_candidate(),
+        "probe_path": str(probe),
+        "probe_sha256": hashlib.sha256(token).hexdigest(),
+        "coordinator": external_address(json.loads(arguments.coordinator)),
+        "launcher": arguments.launcher,
+        "scope": arguments.scope,
+        "coder_posture": arguments.coder_posture,
+        "owner_evidence": evidence,
+    }
+    if not arguments.launcher.strip() or not arguments.scope.strip():
+        die("external preflight requires launcher and exact task scope")
+    probe.write_bytes(token)
+    probe.chmod(0o600)
+    (directory / "request.json").write_text(json.dumps(request, indent=2) + "\n")
+    for index, target in enumerate(targets):
+        (directory / f"prompt-{index}.txt").write_text(external_prompt(request, target))
+    print(json.dumps({"request": str(directory / "request.json"), "targets": targets}, indent=2))
+
+
+def verify_external_preflight(document: dict[str, Any]) -> None:
+    external = document["external"]
+    if not isinstance(external, dict) or set(external) != {"request", "observations"}:
+        die("invalid external preflight binding")
+    request = external["request"]
+    required = {
+        "schema_version",
+        "created_at",
+        "config_sha256",
+        "harness",
+        "workflow",
+        "targets",
+        "repository_root",
+        "candidate_id",
+        "probe_path",
+        "probe_sha256",
+        "coordinator",
+        "launcher",
+        "scope",
+        "coder_posture",
+        "owner_evidence",
+    }
+    if not isinstance(request, dict) or set(request) != required:
+        die("invalid external preflight request")
+    if any(request[k] != document[k] for k in ("config_sha256", "harness", "workflow")):
+        die("external preflight routing differs from its request")
+    if request["repository_root"] != str(REPO_ROOT):
+        die("external preflight belongs to a different checkout")
+    if (
+        request["schema_version"] != 1
+        or not CANDIDATE_ID.fullmatch(str(request["candidate_id"]))
+        or not CANDIDATE_ID.fullmatch(str(request["probe_sha256"]))
+        or not isinstance(request["launcher"], str)
+        or not request["launcher"].strip()
+        or not isinstance(request["scope"], str)
+        or not request["scope"].strip()
+        or request["coder_posture"] not in {"workspace-write", "danger-full-access"}
+    ):
+        die("invalid external preflight request identity or posture")
+    owner = request["owner_evidence"]
+    if request["coder_posture"] == "danger-full-access" and (
+        not isinstance(owner, dict)
+        or set(owner) != {"source", "reference", "statement"}
+        or any(not isinstance(v, str) or not v.strip() for v in owner.values())
+    ):
+        die("external full-access coder requires verified scoped owner evidence")
+    coordinator = external_address(request["coordinator"])
+    descriptors = preflight_target_descriptors(
+        effective_models(document["workflow"]), document["harness"]
+    )
+    if (
+        request["targets"] != descriptors
+        or not descriptors
+        or any(t["probe_sha256"] != request["probe_sha256"] for t in document["targets"])
+    ):
+        die("external preflight incomplete target request")
+    observations = external["observations"]
+    if not isinstance(observations, list) or len(observations) != len(descriptors):
+        die("external preflight incomplete observations")
+    prepared = external_time(request["created_at"])
+    collected = external_time(document["created_at"])
+    workers: list[dict[str, str]] = []
+    for target, observed in zip(descriptors, observations, strict=True):
+        if not isinstance(observed, dict) or set(observed) != {"launch", "assignment", "response"}:
+            die("external preflight requires launch, assignment and response evidence")
+        host = observed["launch"]
+        launch = host.get("launch", {}) if isinstance(host, dict) else {}
+        assignment = observed["assignment"]
+        response = observed["response"]
+        if (
+            not isinstance(launch, dict)
+            or not isinstance(assignment, dict)
+            or not isinstance(response, dict)
+        ):
+            die("malformed external preflight evidence")
+        worker = external_address(launch.get("address"))
+        if external_address(host.get("address")) != worker or host.get("route", {}).get(
+            "cwd"
+        ) != str(REPO_ROOT):
+            die("external preflight native launch belongs to a different checkout or worker")
+        effective = launch.get("effective", {})
+        sandbox = (
+            (
+                "dangerFullAccess"
+                if request["coder_posture"] == "danger-full-access"
+                else "workspaceWrite"
+            )
+            if target["write_enabled"]
+            else "readOnly"
+        )
+        if (
+            target["cli"] != "codex"
+            or worker["harness"] != "codex"
+            or worker == coordinator
+            or worker in workers
+            or launch.get("effective_source") != "codex-thread-start"
+            or launch.get("state") != "created"
+            or launch.get("mismatches") != []
+            or not isinstance(effective, dict)
+            or effective.get("model") != target["model"]
+            or effective.get("effort") != target["effort"]
+            or effective.get("sandbox") != sandbox
+            or effective.get("sandbox_policy", {}).get("type") != sandbox
+            or effective.get("approval_policy") != "never"
+        ):
+            die("external preflight effective routing/posture or independent identity mismatch")
+        workers.append(worker)
+        sent = assignment.get("envelope", {})
+        reply = response.get("envelope", {})
+        if (
+            external_address(sent.get("sender")) != coordinator
+            or external_address(sent.get("to")) != worker
+            or external_address(reply.get("sender")) != worker
+            or external_address(reply.get("to")) != coordinator
+            or not CANDIDATE_ID.fullmatch(str(assignment.get("message_id")))
+            or reply.get("reply_to") != assignment["message_id"]
+            or sent.get("body") != external_prompt(request, target)
+            or not prepared
+            <= external_time(launch.get("observed_at"))
+            <= external_time(sent.get("sent_at"))
+            <= external_time(reply.get("sent_at"))
+            <= collected
+        ):
+            die("external preflight stale or uncorrelated assignment/result")
+        if (
+            external_time(reply["sent_at"]) - external_time(sent["sent_at"])
+        ).total_seconds() > PREFLIGHT_TIMEOUT_SECONDS:
+            die("external preflight response exceeded the preflight deadline")
+        try:
+            result = json.loads(reply["body"])
+            if not isinstance(result, dict) or set(result) != {"answer", "toolchain"}:
+                raise ValueError("malformed result")
+            validate_preflight_answer(result["answer"], request["probe_sha256"])
+        except (KeyError, TypeError, ValueError, RuntimeError) as exc:
+            die(f"external preflight challenge response refused: {exc}")
+        if target["write_enabled"]:
+            toolchain = result["toolchain"]
+            if (
+                not isinstance(toolchain, dict)
+                or set(toolchain) != {"command", "exit_code", "stdout", "stderr"}
+                or toolchain["command"] != TOOLCHAIN_PROBE_COMMAND
+                or type(toolchain["exit_code"]) is not int
+                or toolchain["exit_code"] != 0
+                or not isinstance(toolchain["stdout"], str)
+                or not isinstance(toolchain["stderr"], str)
+            ):
+                die("external preflight coder toolchain verification failed")
+        elif result["toolchain"] is not None:
+            die("external preflight read-only target returned a coder probe")
+
+
+def collect_external_preflight(arguments: argparse.Namespace) -> None:
+    directory = arguments.directory.resolve()
+    request = external_json(directory / "request.json")
+    if request.get("probe_path") != str(directory / ".kickoff-capability-probe"):
+        die("external preflight challenge path differs from its prepared directory")
+    if request.get("candidate_id") != external_candidate() or request.get("repository_root") != str(
+        REPO_ROOT
+    ):
+        die("external preflight checkout candidate changed since preparation")
+    if (directory / "consumed.json").exists() or not Path(request["probe_path"]).is_file():
+        die("external preflight challenge already consumed or missing")
+    if (
+        hashlib.sha256(Path(request["probe_path"]).read_bytes()).hexdigest()
+        != request["probe_sha256"]
+    ):
+        die("external preflight challenge changed")
+    observations = external_json(arguments.observations)
+    document = {
+        "schema_version": 1,
+        "created_at": utc_now(),
+        "config_sha256": request["config_sha256"],
+        "harness": request["harness"],
+        "workflow": request["workflow"],
+        "targets": [
+            {**t, "probe_sha256": request["probe_sha256"], "executable": None, "version": None}
+            for t in request["targets"]
+        ],
+        "external": {"request": request, "observations": observations},
+    }
+    # Validate through the same production verifier before consuming or issuing a receipt.
+    with tempfile.TemporaryDirectory(prefix="kickoff-external-check-") as scratch:
+        check_path = Path(scratch) / "receipt.json"
+        check_path.write_text(json.dumps(document))
+        verify_preflight_receipt(check_path)
+    if arguments.receipt.exists():
+        die("external preflight refuses to replace an existing receipt")
+    # Exclusive claim prevents two collectors from issuing receipts for one challenge.
+    with (directory / "consumed.json").open("x") as consumed:
+        consumed.write(
+            json.dumps(
+                {
+                    "receipt": str(arguments.receipt.resolve()),
+                    "sha256": hashlib.sha256(
+                        json.dumps(document, sort_keys=True).encode()
+                    ).hexdigest(),
+                }
+            )
+            + "\n"
+        )
+    Path(request["probe_path"]).unlink()
+    arguments.receipt.parent.mkdir(parents=True, exist_ok=True)
+    with arguments.receipt.open("x") as receipt:
+        receipt.write(json.dumps(document, indent=2, sort_keys=True) + "\n")
+    print(
+        "Role venue preflight receipt (coordinator-attested external observations): "
+        f"{arguments.receipt}"
+    )
+
+
+def verify_preflight_receipt(path: Path, *, for_init: bool = False) -> dict[str, Any]:
     try:
         document = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
@@ -1418,7 +1753,9 @@ def verify_preflight_receipt(path: Path) -> dict[str, Any]:
         "targets",
         "workflow",
     }
-    if not isinstance(document, dict) or set(document) != required:
+    if not isinstance(document, dict) or set(document) != required | (
+        {"external"} if "external" in document else set()
+    ):
         die("preflight receipt has unknown or missing fields")
     if document["schema_version"] != 1:
         die("preflight receipt schema is unsupported")
@@ -1444,7 +1781,9 @@ def verify_preflight_receipt(path: Path) -> dict[str, Any]:
         if CANDIDATE_ID.fullmatch(str(target["probe_sha256"])) is None:
             die("preflight receipt target lacks a valid probe digest")
         executable = target["executable"]
-        if not isinstance(executable, str) or not os.path.isabs(executable):
+        if "external" not in document and (
+            not isinstance(executable, str) or not os.path.isabs(executable)
+        ):
             die("preflight receipt target lacks the absolute executable it proved")
         if target["version"] is not None and not (
             isinstance(target["version"], str) and target["version"].strip()
@@ -1502,6 +1841,14 @@ def verify_preflight_receipt(path: Path) -> dict[str, Any]:
         die("preflight receipt does not cover the current resolved role targets")
     if document["targets"] and len({target["probe_sha256"] for target in document["targets"]}) != 1:
         die("preflight receipt targets do not share one probe identity")
+    if "external" in document:
+        if any(
+            t["executable"] is not None or t["version"] is not None for t in document["targets"]
+        ):
+            die("external preflight cannot claim a direct executable")
+        verify_external_preflight(document)
+        if for_init and document["external"]["request"]["candidate_id"] != external_candidate():
+            die("external preflight checkout candidate changed before init")
     print("PREFLIGHT RECEIPT VALID")
     return document
 
@@ -2078,7 +2425,8 @@ def refuse_unproved_executable(
         return
     receipt = Path(arguments.telemetry_role_registration).parent / "role-preflight.json"
     try:
-        targets = json.loads(receipt.read_text(encoding="utf-8"))["targets"]
+        document = json.loads(receipt.read_text(encoding="utf-8"))
+        targets = document["targets"]
     except (
         OSError,
         UnicodeDecodeError,
@@ -2087,6 +2435,8 @@ def refuse_unproved_executable(
         TypeError,
     ) as exc:
         die(f"registered run's preflight receipt is unreadable: {exc}")
+    if "external" in document:
+        die("external preflight does not qualify a direct watcher launch")
     proved = [target for target in targets if target.get("cli") == arguments.venue]
     if not proved:
         return
@@ -2777,10 +3127,27 @@ def build_parser() -> argparse.ArgumentParser:
     preflight_parser = subparsers.add_parser("preflight")
     preflight_parser.add_argument("--receipt", type=Path)
     preflight_parser.add_argument("--primary-model")
+    external_prepare = subparsers.add_parser("prepare-external-preflight")
+    external_prepare.add_argument("--directory", type=Path, required=True)
+    external_prepare.add_argument("--primary-model")
+    external_prepare.add_argument("--coordinator", required=True)
+    external_prepare.add_argument("--launcher", required=True)
+    external_prepare.add_argument("--scope", required=True)
+    external_prepare.add_argument(
+        "--coder-posture",
+        choices=("workspace-write", "danger-full-access"),
+        default="workspace-write",
+    )
+    external_prepare.add_argument("--owner-evidence", type=Path)
+    external_collect = subparsers.add_parser("collect-external-preflight")
+    external_collect.add_argument("--directory", type=Path, required=True)
+    external_collect.add_argument("--observations", type=Path, required=True)
+    external_collect.add_argument("--receipt", type=Path, required=True)
     workflow_parser = subparsers.add_parser("set-workflow")
     workflow_parser.add_argument("--file", type=Path, required=True)
     receipt_parser = subparsers.add_parser("verify-preflight-receipt")
     receipt_parser.add_argument("--receipt", type=Path, required=True)
+    receipt_parser.add_argument("--for-init", action="store_true")
     subparsers.add_parser("recommend-timeouts")
 
     def add_routing_arguments(parser: argparse.ArgumentParser) -> None:
@@ -2865,8 +3232,12 @@ def main() -> None:
             receipt=arguments.receipt,
             primary_model=arguments.primary_model,
         )
+    elif arguments.action == "prepare-external-preflight":
+        prepare_external_preflight(arguments)
+    elif arguments.action == "collect-external-preflight":
+        collect_external_preflight(arguments)
     elif arguments.action == "verify-preflight-receipt":
-        verify_preflight_receipt(arguments.receipt)
+        verify_preflight_receipt(arguments.receipt, for_init=arguments.for_init)
     elif arguments.action == "watch":
         raise SystemExit(watch(arguments, document))
     elif arguments.action == "render-command":
