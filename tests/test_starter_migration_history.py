@@ -1,4 +1,4 @@
-"""Starter-only historical-corpus proof; never copied to a new project."""
+"""Starter-only source-index and historical-corpus proofs; never copied to a new project."""
 
 import json
 import subprocess
@@ -44,3 +44,22 @@ def test_actual_starter_rehearsal_preserves_source_and_history(tmp_path: Path) -
         ["git", "show", commit + ":LOG.md"], cwd=ROOT
     )
     assert_rehearsal_contract(tmp_path, source, {"1": "starter-template-adoption"})
+
+
+def test_event_ledger_index_navigation_contract() -> None:
+    """The actual source index and new-project instructions cannot become linkless."""
+    index = (ROOT / "plan/INDEX.md").read_text()
+    for definition in (ROOT / "plan/phases").glob("*.md"):
+        assert f"](phases/{definition.name})" in index, "STARTER PHASE INDEX LINK LOST"
+    active = index.split("## Historical planning context", 1)[0]
+    assert "[lifecycle events](events/) are authoritative" in active, (
+        "STARTER INDEX STATE AUTHORITY LOST"
+    )
+    assert (
+        "Status markers live here and nowhere else" not in active and "| Status |" not in active
+    ), "STARTER INDEX DUPLICATES STATE"
+    for name in (".claude/skills/stamp/SKILL.md", "briefs/agentic-bootstrap.md"):
+        guidance = (ROOT / name).read_text()
+        assert "linked index of every actual" in guidance, (
+            "NEW PROJECT LINKED INDEX REQUIREMENT LOST"
+        )

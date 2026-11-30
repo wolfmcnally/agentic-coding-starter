@@ -489,6 +489,15 @@ def test_converted_checker_and_fixture(tmp_path: Path) -> None:
     ):
         subprocess.run(["git", *args], cwd=source, check=True, capture_output=True)
     assert_rehearsal_contract(tmp_path, source, {"1": "portable-work-package"})
+    discovery = (tmp_path / "converted/plan/INDEX.md").read_text()
+    assert "[portable-work-package](phases/portable-work-package.md)" in discovery, (
+        "CONVERTED PHASE INDEX LINK LOST"
+    )
+    assert (
+        "[events/](events/) is authoritative" in discovery
+        and "./bin/multioperator status --root ." in discovery
+        and "./bin/multioperator render --root ." in discovery
+    ), "CONVERTED INDEX STATE NAVIGATION LOST"
 
 
 @pytest.fixture
@@ -1256,6 +1265,16 @@ def test_retrofit_rehearsal_preserves_narrative_history(tmp_path: Path) -> None:
     response = run("rehearse", "--source", source, "--mapping", recipe_file, "--output", output)
     observed = [response.returncode == 0]
     if response.returncode == 0:
+        discovery = (output / "plan/INDEX.md").read_text()
+        assert (
+            "No phase definitions exist yet" in discovery
+            and "add a relative Markdown link here" in discovery
+        ), "EMPTY PHASE INDEX GUIDANCE LOST"
+        assert (
+            "[events/](events/) is authoritative" in discovery
+            and "./bin/multioperator status --root ." in discovery
+            and "./bin/multioperator render --root ." in discovery
+        ), "RETROFIT INDEX STATE NAVIGATION LOST"
         retained = snapshot(output)
         observed += [
             all(retained.get(name) == body for name, body in original.items()),

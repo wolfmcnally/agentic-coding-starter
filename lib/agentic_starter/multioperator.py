@@ -460,6 +460,33 @@ def validate(root: Path) -> dict[str, Any]:
     }
 
 
+def phase_discovery(root: Path) -> str:
+    """Link definitions without duplicating their event-derived state."""
+    definitions = []
+    for path in safe(root, "plan/phases").glob("*.md"):
+        require(not path.is_symlink(), "symlink phase refused")
+        metadata, _ = frontmatter(path.read_bytes())
+        definitions.append(metadata)
+    text = (
+        "Definitions live in [phases/](phases/); [events/](events/) is authoritative "
+        "for lifecycle state and ownership. This index carries links and context, "
+        "never an editable status table. From the repository root, use "
+        "`./bin/multioperator status --root .` for current heads and "
+        "`./bin/multioperator render --root .` for disposable local views.\n\n"
+        "## Phase definitions\n\n"
+    )
+    for phase in sorted(definitions, key=lambda p: (Fraction(p["order"]), p["id"])):
+        text += f"- [{phase['id']}](phases/{phase['id']}.md) — {phase['title']}\n"
+    if not definitions:
+        text += (
+            "No phase definitions exist yet. Add only authorized work through "
+            "`./bin/multioperator add --root . --document <phase.md> --writer <operator>`, "
+            "then add a relative Markdown link here to each actual definition under phases/. "
+            "Do not invent a phase or import narrative history as accepted work.\n"
+        )
+    return text + "\n"
+
+
 def render(root: Path, check: bool = False) -> None:
     state = validate(root)
     phases, _ = records(root)
@@ -700,9 +727,12 @@ def rehearse(source: Path, output: Path, mapping_path: Path) -> None:
             if not section.startswith(("## Phase Table", "## Phase Dependency Graph"))
         )
         (plan / "INDEX.md").write_text(
-            REHEARSAL_BANNER + "\n\n"
-            "State lives in phases/ and events/; render produces disposable local views. "
-            "The preserved context below still needs owner/caller cutover review.\n\n"
+            REHEARSAL_BANNER
+            + "\n\n"
+            + phase_discovery(root)
+            + "## Preserved pre-migration context\n\n"
+            "Historical source prose below still needs owner/caller cutover review; "
+            "it does not override the definitions/events authority above.\n\n"
             + rewrite_links(context, Path("plan/INDEX.md"), mapping)
         )
         publish(
@@ -1494,7 +1524,7 @@ def retrofit_records(
     publish(
         root / "plan/INDEX.md",
         (
-            "# Plan discovery\n\nNew work uses phases/ and events/. "
+            "# Plan discovery\n\n" + phase_discovery(root) + "## Historical narrative plans\n\n"
             "Historical narrative plans remain at their original paths; "
             "they are not imported lifecycle or acceptance records.\n\n"
             + "".join(

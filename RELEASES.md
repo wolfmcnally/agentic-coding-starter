@@ -1,5 +1,17 @@
 # Starter Releases
 
+## 1.10.3 — 2026-11-30
+
+Repairs phase discovery for new and adopted event-ledger projects. `plan/INDEX.md` links actual phase definitions with titles and context, points to authoritative lifecycle events and the existing status/render commands, and never maintains a competing status table. Migration output includes the converted phase links; an empty retrofit explains how to add and link authorized definitions while retaining narrative plans as history. Starter's own index now links its real definition and removes active pre-migration status/numbering instructions, preserving its dated retirement record. Legacy numeric/status input still uses its existing migration parser. No fresh stamp or recipient rollout is part of this repair. Release qualification also corrects an existing cancellation-test fixture race: it flushes the first chatter before signaling readiness, so cancellation cannot precede the output being tested. The production supervisor, assertions and deadlines are unchanged.
+
+Also includes the already-landed clarification that hosted mdBook publication is required for **an open-source release on public GitHub with an mdBook**, not merely public or source-available code. Non-open-source, nonpublic, non-mdBook and other-host paths retain their existing release model and privacy guards. Existing signed release history is unchanged.
+
+Transfers:
+
+- **Linked event-ledger phase discovery:** `lib/agentic_starter/multioperator.py` with the affected portable proofs in `tests/test_multioperator.py`, `policies/phase-status.md`, `policies/multi-operator-migration.md`, `.claude/skills/stamp/SKILL.md`, `briefs/agentic-bootstrap.md` and the index guidance in `manual/src/repository.md` and `manual/src/workflow.md`. Adapt the recipient's own `plan/INDEX.md` to its actual definitions and context; do not copy Starter's placeholder, status or history. Local proof receipts/ledgers do not transfer as recipient evidence.
+- **Cancellation fixture readiness:** the focused fixture ordering in `tests/test_test_governance.py`; normal supervisor behavior and assertions are unchanged. Receiver-local modification proof remains local.
+- **Open-source-only documentation scope:** `policies/software-documentation.md`, `.claude/skills/docs/SKILL.md`, `manual/src/documentation.md`, `briefs/open-source-releases.md` and the updated contract in `tests/test_documentation.py`.
+
 ## 1.10.2 — 2026-11-30
 
 Completes the public release procedure: a public GitHub project with an mdBook manual publishes its audited generated documentation through an already approved Pages workflow and verifies it anonymously before claiming release completion. The root README and every published package's own README must prominently link to the absolute hosted manual, including the actual README bytes shipped inside downloaded registry artifacts. The recipe preserves repository-subpath links/assets, least-scoped permissions, private-source/secret/preview exclusions and existing non-mdBook/non-GitHub/nonpublic routes. Manual deployment suffices; no continuous-deployment switch, new grant or new deploy engine is required. Starter's root README now prominently links to its hosted manual.

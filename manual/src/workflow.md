@@ -4,7 +4,7 @@ Use a phase to deliver one coherent outcome with explicit acceptance criteria. A
 
 ## Select and load the work
 
-`plan/phases/` defines permanent three-word phase ids, scope and dependencies. `plan/events/` holds immutable lifecycle and ownership records; each phase has one current head. The reading index is context only. Select the next work for the current owner, and name an active phase explicitly to resume it. Selection does not transfer custody.
+`plan/phases/` defines permanent three-word phase ids, scope and dependencies. `plan/events/` holds immutable lifecycle and ownership records; each phase has one current head. `plan/INDEX.md` links every actual definition and supplies context, without a status table. If no definitions exist, it explains how to add and link authorized work. Use `./bin/multioperator status --root .` for event-derived heads or `./bin/multioperator render --root .` for disposable views. Select the next work for the current owner, and name an active phase explicitly to resume it. Selection does not transfer custody.
 
 Invoke `kickoff` with no argument to select the next phase, or name a phase. In Claude Code:
 

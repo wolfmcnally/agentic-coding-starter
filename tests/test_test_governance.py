@@ -1340,6 +1340,8 @@ def test_supervision_keeps_failures_and_cancellation_stops_chattering_children(
     code = (
         "import subprocess,sys,time,pathlib; "
         f"p=subprocess.Popen([sys.executable,'-c',{child!r}]); "
+        # Readiness must follow actual flushed output, so cancellation tests retention.
+        "print('alive',flush=True); "
         f"pathlib.Path({str(child_pid)!r}).write_text(str(p.pid)); "
         "exec('while True: print(\"alive\",flush=True); time.sleep(.02)')"
     )

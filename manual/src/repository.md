@@ -8,7 +8,7 @@
 | `docs/` | Third-party reference text, pinned with source, version/date, retrieval date and redistribution basis. |
 | `manual/` | The curated first-party user manual and its mdBook configuration/theme. |
 | `documentation.toml` | Pinned documentation tools, local preview port, publication repository and release branch. |
-| `plan/INDEX.md` | Handwritten discovery context, not status or ownership. |
+| `plan/INDEX.md` | Relative links to every actual phase definition, titles and handwritten context; events own state and ownership. |
 | `plan/phases/`, `plan/events/` | Permanent definitions, dependencies and acceptance; append-only lifecycle and owner/claim records. |
 | `project/` | The isolated example deliverable, runtime pin, manifest, lockfile and tests. |
 | `lib/agentic_starter/` | Shared deterministic methodology machinery. |

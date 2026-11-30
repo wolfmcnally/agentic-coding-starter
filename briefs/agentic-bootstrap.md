@@ -578,7 +578,7 @@ Policies are universal by design. Copy them verbatim; replace any `Agentic Codin
 
 ### Step 7 — Discover definitions and state
 
-`plan/INDEX.md` holds project context, cross-cutting concerns, the critical-files map and links to definitions. It contains no editable status table. Definitions live under `plan/phases/`; immutable lifecycle events live under `plan/events/`. A generated ignored plan view provides human discovery without a second authority. Rational order keys preserve intended execution order while permanent ids preserve references through insertion. Parent and dependency edges are explicit, not encoded in filenames.
+`plan/INDEX.md` is a useful linked index of every actual `plan/phases/<id>.md`, using relative `phases/<id>.md` links and titles alongside project context, cross-cutting concerns and the critical-files map. If no definition exists, state that fact and explain how authorized definitions are created and linked here, rather than inventing work. Point to `plan/events/` as authoritative state and the existing `./bin/multioperator status --root .` and `./bin/multioperator render --root .` commands for derived views. It contains no editable status table. Definitions live under `plan/phases/`; immutable lifecycle events live under `plan/events/`. A generated ignored plan view provides human discovery without a second authority. Rational order keys preserve intended execution order while permanent ids preserve references through insertion. Parent and dependency edges are explicit, not encoded in filenames.
 
 ### Step 8 — Write the first phase fully; sketch later real outcomes
 
@@ -726,7 +726,9 @@ Bootstrap is complete when **all** of the following hold:
 [ ] AGENTS.md exists with all required sections (§3.4 above)
 [ ] AGENTS.md is regular and no top-level CLAUDE.md alias exists
 [ ] log/entries/ is empty; the new-project manifest declares zero imported history
-[ ] plan/INDEX.md holds context only; definitions/events enumerate the actual
+[ ] plan/INDEX.md links every actual definition and carries context, never status;
+    it points to authoritative events and existing status/render commands.
+    Definitions/events enumerate the actual
     major outcomes, permanent ids, rational order and one initial queued phase
 [ ] plan/phases/<first-id>.md exists in full with permanent-id metadata,
     Goal / Decomposition / Acceptance / Brief refs sections
