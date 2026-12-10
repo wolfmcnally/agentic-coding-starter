@@ -14,6 +14,18 @@ A staging list is a set of assertions about the repository. Re-verify every asse
 4. **Inspect the staged candidate and the resulting commit.** Read the staged diff before committing. Afterward, compare `git show --stat --oneline HEAD` with the intended file list. A successful exit proves that Git created a commit, not that the commit contains what was intended.
 5. **Verify before the push, in its own block.** The post-commit checks — `git show --stat`, a clean `git status`, residual-dirt inspection — decide whether the commit is fit to publish, so chaining them behind the push in one command block runs them after the irreversible step and turns a catchable mistake into a published one. Residual modification on a path the commit just claimed means the commit is short. This is the delivery case of the rule that a command whose refusal or result must be read gets its own block (`verification-discipline.md`).
 
+## Commit message scope
+
+Every commit message states what actually changed and identifies the source that put the staged change in scope. Use the relevant phase or plan item, PR, bug report, or operator directive. Point to a durable reference readers can use; when the source is private or not linkable, give a safe, specific paraphrase instead. If more than one source is needed, make the relationship clear or split the work into separate commits. Do not invent a reference or use a passing test as a substitute for the scope source.
+
+Before committing, compare the staged diff and the message with that source. Leave unrelated changes out of the commit. Read back the actual commit message before pushing. This is a delivery discipline, not a prescribed message format or a hook check.
+
+Examples:
+
+- "Correct stale totals after undo. Phase 2.3 calls for recalculating the total after each undo."
+- "Reject empty repository names when saving settings. Fixes #42, which reports that saving a blank name breaks reopening."
+- "Keep the previous preview available during verification. The operator asked to leave it up until the replacement passes."
+
 ## Corollaries
 
 - A preservation hold is not self-enforcing. Re-check live tree identity before acting on an earlier snapshot.
