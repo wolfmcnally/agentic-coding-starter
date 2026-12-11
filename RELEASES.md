@@ -1,5 +1,18 @@
 # Starter Releases
 
+## 1.11.0 — 2026-12-10
+
+Makes phase qualification independent of which harness runs it. `kickoff-config` now names the invoking harness from that harness's own native marker instead of assuming any non-Claude session is Codex: `CLAUDECODE=1` for Claude Code, `CODEX_THREAD_ID` for Codex and `ANTIGRAVITY_AGENT=1` for Antigravity, with no marker still meaning Codex. Two markers at once refuse as ambiguous rather than letting an inherited marker decide identity, and `kickoff-evidence init` refuses a preflight receipt created by a different invoking harness. Later validation, acceptance and close in another harness are unaffected; only init binds the harness the preflight qualified. A project may opt in an Antigravity primary by listing `agy` in `workflow.allowed_harnesses` and pinning `primary_models.agy`, an eligible primary model (built-in `neon`) and `adviser_models.agy`. Antigravity runs kickoff only as an eligible primary in primary mode, with independent advisers on a directly launched harness; delegated mode and fallback to the Antigravity primary refuse. Its usage windows are recorded as not covered, a collection gap rather than a failed requirement. The default configuration, Claude and Codex behavior and their verifiers are unchanged, and no existing valid configuration is refused. The opt-in route was qualified by a live synthetic Antigravity primary run through preflight, init, independent plan review and code critique, the implementation-candidate gate and accepted close; that run's evidence stays private and is not a recipient claim.
+
+Also includes the already-landed rule that every commit message identifies the phase, PR, bug report or operator directive that put its change in scope, with the root instruction kept within its byte budget.
+
+Minor release: the opt-in Antigravity primary is a new, additive capability; nothing externally consumed breaks.
+
+Transfers:
+
+- **Harness-neutral invoking identity and opt-in Antigravity primary:** `bin/kickoff-config`, `lib/agentic_starter/workflow.py`, `policies/role-models.md`, kickoff `preflight.md` and `close.md`, and the proofs in `tests/test_kickoff_config.py` with the init-marker isolation in `tests/test_kickoff_evidence.py`. Travel together. A recipient admits the arriving proof in its own test-governance ledger with its own red witnesses and plant records; Starter's admission, witness and plant rows never transfer. Enabling an Antigravity primary stays a recipient decision in its own `kickoff.yaml`.
+- **Commit-message scope provenance:** `policies/commit-staging.md` and the hard-rule sentence in `AGENTS.md`, adapted within the recipient's own root instruction budget.
+
 ## 1.10.4 — 2026-11-30
 
 Makes scope discipline, DRY, YAGNI and KISS binding duties for planning and implementation, including inline primary work. Independent plan reviewers and code critics must sweep the authorized change for concrete scope creep, duplicated solutions, speculative behaviors and unjustified complexity, identifying affected locations and simpler in-scope alternatives. One shared role-policy section owns the rule; canonical role instructions and all dispatch paths require loading it. Existing advisory/delegated authority, review limits, permissions and delivery gates are unchanged. No new approval mechanism, fresh stamp or recipient rollout.
