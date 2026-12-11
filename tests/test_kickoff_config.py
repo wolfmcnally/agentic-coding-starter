@@ -31,6 +31,9 @@ UV = shutil.which("uv")
 assert UV is not None
 
 
+HARNESS_MARKERS = ("CLAUDECODE", "CODEX_THREAD_ID", "ANTIGRAVITY_AGENT")
+
+
 def seeded_config(tmp_path: Path) -> Path:
     config = tmp_path / "kickoff.yaml"
     config.write_text(SEED_CONFIG.read_text())
@@ -54,6 +57,10 @@ def run_manager(
     if cli is not None:
         environment[f"KICKOFF_CLI_{cli.name.upper()}"] = str(cli)
     environment.pop("KICKOFF_DELEGATION_DEPTH", None)
+    # The invoking harness is read from inherited markers; a test names its own, so the
+    # result never depends on which harness runs the suite.
+    for marker in HARNESS_MARKERS:
+        environment.pop(marker, None)
     if extra_env:
         environment.update(extra_env)
     if (
@@ -1607,3 +1614,96 @@ def test_external_preflight_binds_native_challenge_and_consumes_once(tmp_path: P
         receipt = Path(scratch) / "bounded-receipt.json"
         bounded = collect(observations)
         assert bounded.returncode == 0, ("BOUNDED EXTERNAL QUALIFICATION REFUSED", bounded.stderr)
+
+
+def test_invoking_harness_is_named_by_its_own_marker_and_bound_at_init(
+    tmp_path: Path,
+) -> None:
+    """An AGY primary qualifies on the same facts as any primary, and identity cannot drift."""
+    agy, claude, codex = {"ANTIGRAVITY_AGENT": "1"}, {"CLAUDECODE": "1"}, {"CODEX_THREAD_ID": "t"}
+    config = seeded_config(tmp_path)
+    for environment, expected in (
+        (claude, "claude"),
+        (agy, "agy"),
+        (codex, "codex"),
+        ({}, "codex"),
+    ):
+        shown = run_manager(config, "show", "models", extra_env=environment)
+        assert f"this harness ({expected})" in shown.stdout, (expected, shown.stderr)
+    both = run_manager(config, "show", "models", extra_env={**codex, **agy})
+    assert both.returncode != 0 and "ambiguous invoking harness" in both.stderr, (
+        "INHERITED MARKER DECIDED IDENTITY"
+    )
+
+    stub = tmp_path / "codex"
+    stub.write_text(
+        f"#!{sys.executable}\nimport sys\nfrom pathlib import Path\n"
+        "if sys.argv[1:] == ['--version']:\n    print('stub-codex 1.0'); raise SystemExit\n"
+        "token = Path('.kickoff-capability-probe').read_text()\n"
+        "out = sys.argv[sys.argv.index('--output-last-message') + 1]\n"
+        "Path(out).write_text('KICKOFF_PREFLIGHT_OK ' + token)\n"
+    )
+    stub.chmod(0o755)
+    receipt = tmp_path / "receipt.json"
+    unconfigured = run_manager(config, "preflight", "--receipt", str(receipt), extra_env=agy)
+    assert unconfigured.returncode != 0 and "not permitted" in unconfigured.stderr, (
+        "UNCONFIGURED AGY PRIMARY NOT REFUSED"
+    )
+
+    document = yaml.safe_load(config.read_text())
+    settings = document["workflow"]
+    settings["allowed_harnesses"] = ["claude", "codex", "agy"]
+    settings["primary_models"]["agy"] = "neon"
+    config.write_text(yaml.safe_dump(document))
+    missing = run_manager(config, "preflight", "--receipt", str(receipt), extra_env=agy)
+    assert missing.returncode != 0 and "adviser_models pins" in missing.stderr, (
+        "AGY ALLOWED WITHOUT ITS OWN ADVISER PINS"
+    )
+    settings["adviser_models"]["agy"] = {"reviewer": ["sol"], "critic": ["sol"]}
+    settings["mode"] = "auto"
+    config.write_text(yaml.safe_dump(document))
+    ineligible = run_manager(config, "preflight", "--receipt", str(receipt), extra_env=agy)
+    assert ineligible.returncode != 0 and "only as an eligible primary" in ineligible.stderr, (
+        "AGY QUALIFIED THE DELEGATED ROUTE"
+    )
+    settings["eligible_primary_models"].append("neon")
+    config.write_text(yaml.safe_dump(document))
+    made = run_manager(config, "preflight", "--receipt", str(receipt), cli=stub, extra_env=agy)
+    assert made.returncode == 0, made.stderr
+    proved = json.loads(receipt.read_text())
+    assert (proved["harness"], proved["workflow"]["primary_model"]) == ("agy", "neon")
+    assert [target["cli"] for target in proved["targets"]] == ["codex"]
+    usage = proved["workflow"]["usage"]
+    assert (usage["state"], usage["primary"]) == ("not-covered", None), "UNMEASURED USAGE RECORDED"
+    stranded_receipt = tmp_path / "stranded.json"
+    stranded = run_manager(
+        config,
+        "preflight",
+        "--receipt",
+        str(stranded_receipt),
+        extra_env={**agy, "KICKOFF_CLI_CODEX": str(tmp_path / "absent-codex")},
+    )
+    assert stranded.returncode != 0 and "no direct launcher" in stranded.stderr, (
+        "AGY PRIMARY REVIEWED ITSELF THROUGH A NONEXISTENT LAUNCHER"
+    )
+    assert not stranded_receipt.exists()
+
+    for environment, refusal in (
+        (agy, None),
+        (claude, "different invoking harness"),
+        ({}, "different invoking harness"),
+    ):
+        checked = run_manager(
+            config,
+            "verify-preflight-receipt",
+            "--receipt",
+            str(receipt),
+            "--for-init",
+            extra_env=environment,
+        )
+        if refusal is None:
+            assert checked.returncode == 0, checked.stderr
+        else:
+            assert checked.returncode != 0 and refusal in checked.stderr, (
+                "RECEIPT ACCEPTED BY ANOTHER INVOKING HARNESS"
+            )

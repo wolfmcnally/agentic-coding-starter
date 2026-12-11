@@ -520,7 +520,24 @@ def atomic_dump(document: MutableMapping[str, Any]) -> None:
 
 
 def detect_harness() -> str:
-    return "claude" if os.environ.get("CLAUDECODE") == "1" else "codex"
+    """Name the invoking harness from the marker its own sessions export.
+
+    A marker is inherited by every descendant, so a session started beneath another
+    harness can carry two; that cannot say which one is invoking, so it refuses. With
+    no marker at all the session is Codex, as it always has been.
+    """
+    markers = [
+        harness
+        for harness, present in (
+            ("claude", os.environ.get("CLAUDECODE") == "1"),
+            ("codex", bool(os.environ.get("CODEX_THREAD_ID"))),
+            ("agy", os.environ.get("ANTIGRAVITY_AGENT") == "1"),
+        )
+        if present
+    ]
+    if len(markers) > 1:
+        die("ambiguous invoking harness: markers of " + " and ".join(markers) + " are set")
+    return markers[0] if markers else "codex"
 
 
 def resolve_models(
@@ -631,7 +648,10 @@ def show_research(section: MutableMapping[str, Any] | None) -> None:
 
 def show(document: MutableMapping[str, Any], scope: str) -> None:
     if scope in ("all", "workflow"):
-        print(json.dumps(workflow.resolve(document, detect_harness()), indent=2))
+        try:
+            print(json.dumps(workflow.resolve(document, detect_harness()), indent=2))
+        except workflow.WorkflowError as exc:
+            die(str(exc))
     if scope in ("all", "models"):
         show_models(document["role_models"])
     if scope == "all":
@@ -1403,6 +1423,10 @@ def preflight(
 
 
 def effective_models(resolution: dict[str, Any]) -> dict[str, Any]:
+    for role, pin in resolution["roles"].items():
+        launchable = pin["model"] in CLAUDE_MODELS or pin["model"] in CODEX_MODELS
+        if pin["execution"] == "independent" and not launchable:
+            die(f"{role} target {pin['model']} has no direct launcher; use a reachable adviser")
     return {
         "default": {
             role: {
@@ -1761,8 +1785,12 @@ def verify_preflight_receipt(path: Path, *, for_init: bool = False) -> dict[str,
         die("preflight receipt schema is unsupported")
     if document["config_sha256"] != hashlib.sha256(CONFIG.read_bytes()).hexdigest():
         die("preflight receipt is bound to stale routing configuration")
-    if document["harness"] not in HARNESSES or not isinstance(document["targets"], list):
+    if document["harness"] not in workflow.INVOKING_HARNESSES or not isinstance(
+        document["targets"], list
+    ):
         die("preflight receipt has invalid harness or targets")
+    if for_init and document["harness"] != detect_harness():
+        die("preflight receipt was created by a different invoking harness")
     target_fields = {
         "cli",
         "model",
@@ -1797,7 +1825,10 @@ def verify_preflight_receipt(path: Path, *, for_init: bool = False) -> dict[str,
         "delegated",
     }:
         die("preflight receipt has invalid workflow")
-    baseline = workflow.resolve(config, document["harness"], resolution["primary_model"])
+    try:
+        baseline = workflow.resolve(config, document["harness"], resolution["primary_model"])
+    except workflow.WorkflowError as exc:
+        die(f"preflight receipt no longer resolves: {exc}")
     if resolution["mode"] != baseline["mode"]:
         die("preflight workflow mode differs from configured eligibility")
     if set(resolution) != set(baseline) or set(resolution["roles"]) != set(baseline["roles"]):

@@ -60,7 +60,7 @@ Follow-up route (per `policies/review-lanes.md`):
 - N/A (initial implementation) | inserted phase/sub-phase with formal planning/reviews — <risk/size reason>
 - Phase recommendation and operator ruling: <inserted sub-phase recommendation and attributable choice, or existing authority for a small low-risk correction>
 
-Role model/venue (per `policies/role-models.md`) — orchestrated by <claude|codex>:
+Role model/venue (per `policies/role-models.md`) — orchestrated by <claude|codex|agy>:
 - Preflight: OK (<validated targets>) | N/A (every role native)
 - Planner: requested model=<model> effort=<effort|default> venue=<native|claude|codex> <annotate any authorized recovery with its reason and authority>
 - Reviewer (plan review): requested model=<model> effort=<effort|default> venue=<native|claude|codex> | skipped (light lane) <same annotations>

@@ -134,6 +134,9 @@ def run(
     if arguments[0] == "init" and "--preflight-receipt" in arguments:
         receipt = Path(arguments[arguments.index("--preflight-receipt") + 1])
         environment["KICKOFF_CONFIG_FILE"] = str(receipt.parent / "fixture-config.yaml")
+        # Fixture receipts are Codex receipts; init must run as the harness that made them.
+        for marker in ("CLAUDECODE", "CODEX_THREAD_ID", "ANTIGRAVITY_AGENT"):
+            environment.pop(marker, None)
     return subprocess.run(
         [str(executable), *arguments],
         env=environment,

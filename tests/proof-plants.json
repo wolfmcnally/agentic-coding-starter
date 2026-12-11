@@ -269,6 +269,15 @@
       "with": "        pass\n"
     }
   },
+  "pytest:tests/test_kickoff_config.py::test_invoking_harness_is_named_by_its_own_marker_and_bound_at_init": {
+    "defect": "Accept a receipt at init whatever harness is invoking",
+    "expect": "RECEIPT ACCEPTED BY ANOTHER INVOKING HARNESS",
+    "plant": {
+      "path": "bin/kickoff-config",
+      "replace": "    if for_init and document[\"harness\"] != detect_harness():\n",
+      "with": "    if False:\n"
+    }
+  },
   "pytest:tests/test_kickoff_config.py::test_preflight_groups_only_identical_readiness_commands": {
     "defect": "Group roles that differ only in effort under one readiness probe",
     "expect": "READINESS PROBE GROUPING LOST",

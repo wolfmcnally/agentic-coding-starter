@@ -14,6 +14,13 @@ import subprocess
 from typing import Any
 
 ROLES = ("planner", "reviewer", "coder", "critic")
+# Harnesses a kickoff session may be invoked from. Which one is invoking decides only
+# which configured pins apply; every primary must establish the same facts.
+INVOKING_HARNESSES = ("claude", "codex", "agy")
+# Harnesses kickoff can launch a role in and whose usage reports it interprets. A primary
+# in any other harness runs only in primary mode, and its usage is not covered.
+DIRECT_HARNESSES = ("claude", "codex")
+BUILTIN_PROVIDERS = {"claude": "anthropic", "codex": "openai", "agy": "antigravity"}
 BUILTIN_TARGETS = {
     "astra": ("codex", "gpt-6-astra"),
     "sol": ("codex", "gpt-6.1-sol"),
@@ -21,6 +28,7 @@ BUILTIN_TARGETS = {
     "luna": ("codex", "gpt-6-luna"),
     "fable": ("claude", "fable"),
     "opus": ("claude", "opus"),
+    "neon": ("agy", "gemini-4-neon"),
 }
 
 DEFAULT_WORKFLOW = {
@@ -48,9 +56,10 @@ def validate(value: Any) -> dict[str, Any]:
         raise WorkflowError("workflow.mode must be auto, primary, or delegated")
     if value["review_preference"] not in {"cross-vendor", "same-harness"}:
         raise WorkflowError("invalid workflow review_preference")
+    harnesses = {"claude", "codex"}
     if (
         not isinstance(value["primary_models"], dict)
-        or set(value["primary_models"]) != {"claude", "codex"}
+        or not harnesses <= set(value["primary_models"]) <= set(INVOKING_HARNESSES)
         or not all(isinstance(v, str) and v for v in value["primary_models"].values())
     ):
         raise WorkflowError("workflow.primary_models requires explicit claude and codex pins")
@@ -60,11 +69,16 @@ def validate(value: Any) -> dict[str, Any]:
             raise WorkflowError(f"workflow.{field} must be a string list")
         if len(items) != len(set(items)):
             raise WorkflowError(f"workflow.{field} has duplicates")
-    if not set(value["allowed_harnesses"]) <= {"claude", "codex"}:
+    if not set(value["allowed_harnesses"]) <= set(INVOKING_HARNESSES):
         raise WorkflowError("workflow allows an unsupported harness")
     advisers = value["adviser_models"]
-    if not isinstance(advisers, dict) or set(advisers) != {"claude", "codex"}:
-        raise WorkflowError("adviser_models requires both invoking harnesses")
+    if not isinstance(advisers, dict) or not harnesses <= set(advisers) <= set(INVOKING_HARNESSES):
+        raise WorkflowError("adviser_models requires claude and codex pins")
+    for harness in value["allowed_harnesses"]:
+        if harness not in value["primary_models"] or harness not in advisers:
+            raise WorkflowError(
+                f"allowed harness {harness} requires its own primary_models and adviser_models pins"
+            )
     for pins in advisers.values():
         if not isinstance(pins, dict) or set(pins) != {"reviewer", "critic"}:
             raise WorkflowError("adviser_models requires reviewer and critic")
@@ -94,7 +108,7 @@ def validate(value: Any) -> dict[str, Any]:
         }
         if set(target) != fields:
             raise WorkflowError(f"target {name} has unknown or missing fields")
-        if target["harness"] not in {"claude", "codex"} or target["auth"] not in {
+        if target["harness"] not in DIRECT_HARNESSES or target["auth"] not in {
             "subscription",
             "configured",
         }:
@@ -145,7 +159,7 @@ def target(name: str, settings: dict[str, Any]) -> dict[str, Any]:
         "selector": name,
         "harness": harness,
         "model": model,
-        "provider": "anthropic" if harness == "claude" else "openai",
+        "provider": BUILTIN_PROVIDERS[harness],
         "backend": "direct",
         "auth": "subscription",
         "efforts": ["low", "medium", "high", "xhigh", "max"],
@@ -177,6 +191,8 @@ def resolve(
     document: dict[str, Any], harness: str, primary_model: str | None = None
 ) -> dict[str, Any]:
     config = settings(document)
+    if harness not in config["allowed_harnesses"]:
+        raise WorkflowError("invoking harness is not permitted")
     primary = primary_model or config["primary_models"][harness]
     eligible = primary in config["eligible_primary_models"]
     mode = config["mode"]
@@ -184,8 +200,9 @@ def resolve(
         mode = "primary" if eligible else "delegated"
     if mode == "primary" and not eligible:
         raise WorkflowError("primary mode requires a configured eligible primary model")
-    if harness not in config["allowed_harnesses"]:
-        raise WorkflowError("invoking harness is not permitted")
+    if mode == "delegated" and harness not in DIRECT_HARNESSES:
+        # Delegated roles need native role definitions or a launcher this harness lacks.
+        raise WorkflowError(f"{harness} invokes kickoff only as an eligible primary")
     main = target(primary, config)
     if main["harness"] != harness:
         raise WorkflowError("primary pin does not match the invoking harness")
@@ -250,7 +267,11 @@ def usage_snapshot() -> dict[str, Any] | None:
 def usage_windows(
     snapshot: dict[str, Any], deployment: dict[str, Any]
 ) -> list[dict[str, Any]] | None:
-    if deployment["auth"] != "subscription" or deployment["backend"] != "direct":
+    if (
+        deployment["auth"] != "subscription"
+        or deployment["backend"] != "direct"
+        or deployment["harness"] not in DIRECT_HARNESSES
+    ):
         return None
     block = snapshot.get(deployment["provider"])
     if not isinstance(block, dict) or block.get("ok") is not True:

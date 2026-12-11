@@ -24,6 +24,8 @@ Shipped primary pins follow each provider's recommended lead coding model: Opus 
 
 Resolve restrictions before usage queries and model probes. Missing cross-provider executables use the allowed same-provider primary instance. Other access failures are explicit; do not reinterpret transient errors or terminal policy refusals as permission to switch provider or billing route. Freeze the resolved mode, targets, usage outcome and fallback reasons in the receipt and run. Reconfiguration never erases earlier advice or resets its two-pass limit.
 
+**Invoking harnesses.** A primary may run in Claude Code, Codex or Antigravity (`agy`). The harness only selects which configured pins apply; every primary establishes the same facts: its harness truthfully identified, its configured primary pin, eligibility, and an independently qualified reviewer and critic. Identity is read from the marker each harness exports to its own sessions: `CLAUDECODE=1` (Claude), a non-empty `CODEX_THREAD_ID` (Codex) or `ANTIGRAVITY_AGENT=1` (Antigravity), as observed 2026-12-10; a session with no marker is Codex, as before. A marker is inherited by every descendant, so a session carrying markers of two harnesses cannot say which one invokes it and refuses rather than crediting either. `init` refuses a receipt made under a different invoking harness. Antigravity is never enabled by default: a project opts in by adding `agy` to `allowed_harnesses`, `primary_models.agy` (builtin `neon`, Gemini 4 Neon), `neon` to `eligible_primary_models` and `adviser_models.agy`; every allowed harness must carry its own primary and adviser pins. Kickoff can launch roles only through the Claude and Codex CLIs, so an Antigravity session runs only as an eligible primary (delegated resolution refuses), its advisers must be reachable Claude or Codex targets, and a reviewer or critic that would fall back to the Antigravity primary refuses instead of using the fresh same-provider instance described above. Antigravity usage is not interpreted, so its primary is recorded as not covered by the usage check and never receives the primary refusal: a collection gap, not a passed check.
+
 ### Optional kickoff usage check
 
 Before model-backed preflight, phase mutation or log writes, consult `llm-usage --json` once if the executable is on PATH. If absent, proceed normally with usage unavailable. Do not install it or require a replacement service. Primary utilization **>=95% in any applicable window** refuses kickoff. Secondary reviewer/critic utilization **>95% in an applicable weekly window** substitutes a fresh primary-model instance. Exactly 95% does not trigger secondary substitution. Primary refusal wins, and shared account windows still apply to both instances. Preserve the selected authority mode and access posture when substituting.
@@ -57,7 +59,7 @@ role_models:
     critic: {model: sol, effort: high}
 ```
 
-Harness sections `claude` and `codex` override the base `default` layer. Roles `planner`, `reviewer`, `coder`, and `critic` map to the four canonical agent definitions. A non-default model always uses its implied CLI, including when its vendor matches the orchestrator.
+Harness sections `claude`, `codex` and `agy` override the base `default` layer. Roles `planner`, `reviewer`, `coder`, and `critic` map to the four canonical agent definitions. A non-default model always uses its implied CLI, including when its vendor matches the orchestrator.
 
 | Selector | Venue / explicit model | Supported explicit effort |
 |---|---|---|
@@ -89,7 +91,7 @@ It uses round-trip YAML parsing, preserves comments, ordering, quoting, and data
 
 ## Resolution (kickoff Step 0a)
 
-Resolve once per evidence run and retain its frozen tool/config bundle through all rounds, including when implementation edits the live configuration. New settings apply to the next run. `CLAUDECODE=1` means Claude orchestrates; otherwise Codex does.
+Resolve once per evidence run and retain its frozen tool/config bundle through all rounds, including when implementation edits the live configuration. New settings apply to the next run. The invoking harness is detected as described under Invoking harnesses.
 
 1. If `KICKOFF_DELEGATION_DEPTH` is set, every role runs native and no child delegates again.
 2. For role `R`, use `role_models[H][R]`, else `role_models.default[R]`, else `{model: default}`.
