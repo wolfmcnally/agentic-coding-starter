@@ -245,7 +245,7 @@ Everything else under those surfaces is eligible for the adopted universal bundl
 
 - `lib/agentic_starter/workflow.py` and `lib/agentic_starter/advisory.py` — primary routing, usage checks, advisory evidence, and phase-wide pass limits
 - Every universal skill: `.claude/skills/kickoff/SKILL.md`, `.claude/skills/methodology/SKILL.md`, `.claude/skills/rule-one/SKILL.md`, `.claude/skills/learn/SKILL.md`, `.claude/skills/teach/SKILL.md`, `.claude/skills/roles/SKILL.md`, `.claude/skills/sweep/SKILL.md`, `.claude/skills/sweep-planning/SKILL.md`, `.claude/skills/sweep-coding/SKILL.md`, `.claude/skills/demo/SKILL.md`, `.claude/skills/treatise/SKILL.md`, `.claude/skills/plain/SKILL.md`, `.claude/skills/ask/SKILL.md`, `.claude/skills/refactor/SKILL.md`, `.claude/skills/mutate/SKILL.md`, `.claude/skills/docs/SKILL.md`
-- The complete `.claude/skills/kickoff/` directory: entry plus `preflight.md`, `dispatch.md`, `planning.md`, `implementation.md`, `acceptance.md`, `close.md` and `recovery.md`. Keep every resource directly linked with its read-before-execution condition.
+- The complete `.claude/skills/kickoff/` directory: entry plus `preflight.md`, `dispatch.md`, `primary.md`, `planning.md`, `implementation.md`, `acceptance.md`, `close.md` and `recovery.md`. Keep every resource directly linked with its read-before-execution condition.
 - `.claude/settings.json` (an explicitly requested worktree stays available; only implicit background worktree isolation is disabled)
 - The four canonical agents and their Codex mirrors: `.claude/agents/phase-planner.md`, `.claude/agents/plan-reviewer.md`, `.claude/agents/phase-coder.md`, `.claude/agents/code-critic.md`; `.codex/agents/phase-planner.toml`, `.codex/agents/plan-reviewer.toml`, `.codex/agents/phase-coder.toml`, `.codex/agents/code-critic.toml`
 - Every file under `policies/` except the starter-only entry above
@@ -477,7 +477,7 @@ Adapt `<dest>/tests/test_toolchain_entrypoints.py` and `<dest>/tests/test_check.
 
 Also adapt the dependency probe string in `<dest>/bin/_python-toolchain`, which imports Starter's example package by name, and the `ruff check` / `ruff format --check` target lists in `<dest>/bin/check`, which name it as a directory. Both appear again inside the two toolchain tests; the four must agree exactly or the ordered-call assertions fail.
 
-Then adapt focused checks and full-gate examples in `.claude/skills/kickoff/implementation.md`, `.claude/skills/kickoff/acceptance.md` and `.claude/skills/kickoff/close.md`, checking entry navigation, the four canonical agents, `AGENTS.md`, the brief, and Phase 1 to use `./bin/test ...` for focused tests and `./bin/check all` for the authoritative suite. No copied raw full-suite list may remain.
+Then adapt focused checks and full-gate examples in `.claude/skills/kickoff/primary.md`, `.claude/skills/kickoff/implementation.md`, `.claude/skills/kickoff/acceptance.md` and `.claude/skills/kickoff/close.md`, checking entry navigation, the four canonical agents, `AGENTS.md`, the brief, and Phase 1 to use `./bin/test ...` for focused tests, `./bin/test --changed-from '@{upstream}'` last for implementation acceptance and `./bin/check all` for the post-bookkeeping handoff. No copied raw full-suite list may remain.
 
 ### Step 6 — Initialize git
 
@@ -503,7 +503,7 @@ Run the bootstrap acceptance check from [`briefs/agentic-bootstrap.md` §6](../.
 - `<dest>/bin/multioperator validate --root <dest>` passes against the new project records, with one initial queued selection.
 - `<dest>/log/entries/` is empty and its manifest records zero imported history; no root flat log exists.
 - `ls <dest>/.claude/agents/` lists exactly the four canonical role files.
-- The destination’s kickoff directory contains `SKILL.md` plus `preflight.md`, `dispatch.md`, `planning.md`, `implementation.md`, `acceptance.md`, `close.md` and `recovery.md`. Read the entry and each linked resource; confirm live relative links and explicit load-before-execution instructions for every normal, follow-up and recovery branch. Verify identical resource bytes through the Codex directory symlink.
+- The destination’s kickoff directory contains `SKILL.md` plus `preflight.md`, `dispatch.md`, `primary.md`, `planning.md`, `implementation.md`, `acceptance.md`, `close.md` and `recovery.md`. Read the entry and each linked resource; confirm live relative links and explicit load-before-execution instructions for every normal, follow-up and recovery branch. Verify identical resource bytes through the Codex directory symlink.
 - `ls <dest>/.claude/skills/methodology/` contains `SKILL.md`.
 - `ls <dest>/.claude/skills/rule-one/` contains `SKILL.md`, and `<dest>/briefs/rule-one-diagnostic-learning.md` exists.
 - `ls <dest>/.claude/skills/stamp/` does **not** exist (we did not transfer it).

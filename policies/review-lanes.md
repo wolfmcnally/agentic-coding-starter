@@ -88,7 +88,7 @@ The one-shot lane runs a well-specified, isolated phase directly from its phase 
 - **Binding-spec bar.** The phase file names its deliverables concretely, carries empirical acceptance criteria, and states its verification steps. A phase file that would leave the coder inventing scope is not a spec.
 - **Isolation.** The write surface is bounded and does not rewire existing authority surfaces mid-flight. New, self-contained machinery qualifies; cross-cutting edits to live contracts do not.
 
-**Evidence.** The lane's mechanically derived initial role set is `role.implement` + `role.code-review` (no planner attempt, no `orchestration.planning` stage — `bin/kickoff-evidence` derives both from the lane). Everything else is unchanged: candidate binding, finding ledger, implementation-gate records, and the post-bookkeeping handoff gate.
+**Evidence.** The initial role set is `role.code-review` in primary mode and `role.implement` + `role.code-review` in delegated mode (no planner attempt, no `orchestration.planning` stage — `bin/kickoff-evidence` derives both from the lane). Everything else is unchanged: candidate binding, finding ledger, implementation-gate records, and the post-bookkeeping handoff gate.
 
 ### One-shot escalation
 
@@ -106,7 +106,7 @@ evidence_lane: light   # how much ceremony binds them; absent or `full` = full
 | Lane | Apparatus | When |
 |---|---|---|
 | `full` (default) | The complete candidate-bound apparatus: role registration, span joins, stage envelopes, per-record candidate binding, review convergence metrics, and the implementation gate ([`orchestration-evidence.md`](orchestration-evidence.md)); the handoff gate follows tracked close writes. | Any phase touching an authority surface, irreversible or external state, or a deploy seam. When in doubt, this. |
-| `light` | Structural tests, the human gate, and the seal at close. The run directory, authority manifest, finding ledger, and gate ledger remain the durable record; role registration, span joins, and stage envelopes become *validated-if-present, never required* — the lane is recorded in the immutable run metadata and the END block, never silently. **The implementation seal is unchanged and mandatory:** `validate --level acceptance` still demands terminal findings and the final candidate-bound `./bin/check all` gate row with unchanged full-tree identity during the gate and a current matching product candidate. The bare handoff gate is also unchanged. | Presentation-scale phases and self-contained new machinery. |
+| `light` | Structural tests, the human gate, and the seal at close. The run directory, authority manifest, finding ledger, and gate ledger remain the durable record; role registration, span joins, and stage envelopes become *validated-if-present, never required* — the lane is recorded in the immutable run metadata and the END block, never silently. **The implementation seal is unchanged and mandatory:** `validate --level acceptance` still demands terminal findings and one successful final `./bin/test --changed-from '@{upstream}'` result for the current product, unchanged tree during execution and active manifest when present. The separate bare `./bin/check all` follows tracked bookkeeping. | Presentation-scale phases and self-contained new machinery. |
 
 **Eligibility for `light` — fail-closed triggers.** A phase is ineligible when any deliverable touches:
 
@@ -121,6 +121,8 @@ Borderline is ineligible, exactly as for review-lane `light`. Safety is asymmetr
 Motivating incident (cited per the doctrine's growth rule): in a donor project, a presentation-scale phase ran the complete apparatus and closed at twelve parks, roughly ten operator relays, and about forty-four hours — with much of that cost in ceremony the phase's blast radius never needed. The lane exists so the apparatus concentrates where authority, irreversibility, or deploy make it load-bearing.
 
 ## The critic guards the lane
+
+In primary mode the critic reports evidence of a lane mismatch as advice. The primary checks the actual work against the lane criteria and applies the escalation rules when the scope no longer qualifies. In delegated mode the critic issues the verdict below.
 
 In the light and one-shot lanes, the code critic receives the lane declaration along with its usual inputs, and gains one additional duty: **judge lane fit** — did the diff actually stay within the lane's scope (the mechanical list for `light`; the phase file's bounded write surface for `one-shot`)?
 
@@ -138,7 +140,7 @@ An expressly approved preparation/qualification sequence may continue in a fresh
 
 Close the preparation run truthfully parked, preserve its artifacts and candidate lineage, then capture the current authorities in a fresh run. Carry the approved plan and its hash, independent approval, complete authority diff, completed and remaining work, focused results and all unresolved findings into the continuation brief. Expected governing-prose changes must implement the approved contract; missing approval, lost continuity or a consequential change requires planning and independent plan review. Never rewrite an old authority hash or manufacture a planning attempt in the fresh run.
 
-The coder completes the real remaining work. The first code-critic pass still reviews the complete resulting diff from HEAD, including prepared work and governing prose, against the preserved approved plan and current authorities; it also verifies that the continuation met this rule. A failed continuation claim returns to planning and review in a fresh run. Neither prepared work nor carried approval supplies implementation acceptance: all required focused checks, candidate-bound final review, the implementation-candidate full sequence and the post-bookkeeping bare full gate remain mandatory. [Kickoff recovery](../.claude/skills/kickoff/recovery.md#planned-continuation) owns the execution procedure.
+The coder completes the real remaining work. The first code-critic pass still reviews the complete resulting diff from HEAD, including prepared work and governing prose, against the preserved approved plan and current authorities; it also verifies that the continuation met this rule. A failed continuation claim returns to planning and review in a fresh run. Neither prepared work nor carried approval supplies implementation acceptance: all required focused checks, candidate-bound final review, the complete implementation-candidate sequence and the post-bookkeeping bare full gate remain mandatory. [Kickoff recovery](../.claude/skills/kickoff/recovery.md#planned-continuation) owns the execution procedure.
 
 ## Follow-up revisions are proportional
 
@@ -163,7 +165,7 @@ Report the chosen route, recommendation and ruling where applicable, risk/size r
 
 ## Scope and risk determine the lane
 
-Lane eligibility and follow-up classification use the work’s actual decisions, boundaries and affected behavior. They do not follow model reputation or a count of first-cycle approvals. A coherent phase may span multiple surfaces while still requiring full independent review; smaller phases do not waive either full gate. Outcome-based phase sizing is described in [methodology](../briefs/methodology.md) §6.
+Lane eligibility and follow-up classification use the work’s actual decisions, boundaries and affected behavior. They do not follow model reputation or a count of first-cycle approvals. A coherent phase may span multiple surfaces while still requiring full independent review; smaller phases do not waive either gate. Outcome-based phase sizing is described in [methodology](../briefs/methodology.md) §6.
 
 ## Containment-claim review checklist
 

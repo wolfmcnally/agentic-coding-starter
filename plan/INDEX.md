@@ -42,7 +42,7 @@ Retirement record, 2026-09-05 (operator-directed): phases 2, 3 and 4 were remove
 
 ## Critical-Files Map
 
-Kickoff navigation: [entry](../.claude/skills/kickoff/SKILL.md), [phase entry](../.claude/skills/kickoff/preflight.md), [dispatch](../.claude/skills/kickoff/dispatch.md), [planning](../.claude/skills/kickoff/planning.md), [implementation](../.claude/skills/kickoff/implementation.md), [acceptance](../.claude/skills/kickoff/acceptance.md), [close](../.claude/skills/kickoff/close.md), [recovery](../.claude/skills/kickoff/recovery.md). Read each resource before its branch. Coherent phases need no children unless a consequential boundary justifies an authorized split.
+Kickoff navigation: [entry](../.claude/skills/kickoff/SKILL.md), [phase entry](../.claude/skills/kickoff/preflight.md), [dispatch](../.claude/skills/kickoff/dispatch.md), [primary work](../.claude/skills/kickoff/primary.md), [delegated planning](../.claude/skills/kickoff/planning.md), [delegated implementation](../.claude/skills/kickoff/implementation.md), [acceptance](../.claude/skills/kickoff/acceptance.md), [close](../.claude/skills/kickoff/close.md), [recovery](../.claude/skills/kickoff/recovery.md). Read each resource before its branch. Coherent phases need no children unless a consequential boundary justifies an authorized split.
 
 Shipped files are linked. A file a future phase will create may also appear, as plain text annotated with its phase — e.g. `daemons/watch/` (Phase 6) — so the map is a forward-looking contract, not just an index of what exists.
 

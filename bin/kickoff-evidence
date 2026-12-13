@@ -6081,10 +6081,13 @@ def _validate_loaded_evidence(arguments: argparse.Namespace, run: dict[str, Any]
         if authority_drift(arguments.run_dir, root):
             raise EvidenceError("declared authority changed; re-review in a fresh evidence run")
         current_product_id = product_manifest(root)["candidate_id"]
-        successful_final = [
-            gate
-            for gate in ledgers["gates.jsonl"]
-            if gate["final"]
+        # A successor manifest invalidates earlier results even on the same product.
+        # Close and receiving-side audits must also check the selector without a CLI hint.
+        required_command = "./bin/test --changed-from '@{upstream}'"
+        if arguments.required_final_command not in (None, required_command):
+            raise EvidenceError(f"implementation must end with {required_command}")
+        if not any(
+            gate["final"]
             and gate["telemetry_complete"]
             and gate["candidate_id"] == gate["candidate_after_id"]
             and gate["product_candidate_id"] == current_product_id
@@ -6092,22 +6095,13 @@ def _validate_loaded_evidence(arguments: argparse.Namespace, run: dict[str, Any]
             and gate["exit_code"] == 0
             and gate["outcome"] == "success"
             and (not gate["artifact_required"] or gate["artifact_sha256"] is not None)
-        ]
-        if not successful_final:
-            raise EvidenceError(
-                "no successful final gate is recorded for the current product candidate"
-            )
-        if arguments.required_final_command and not any(
-            gate["command"] == arguments.required_final_command for gate in successful_final
+            and gate["command"] == required_command
+            and (active_manifest is None or gate["command_manifest_sha256"] == active_manifest[1])
+            for gate in ledgers["gates.jsonl"]
         ):
             raise EvidenceError(
-                "required final command is not recorded successfully for the current candidate"
-            )
-        if active_manifest is not None and not any(
-            gate["command_manifest_sha256"] == active_manifest[1] for gate in successful_final
-        ):
-            raise EvidenceError(
-                "current successful final gate is not bound to the active command manifest"
+                f"no successful final gate for {required_command} on the current product candidate"
+                + (" under the active command manifest" if active_manifest else "")
             )
     print("EVIDENCE VALID")
 

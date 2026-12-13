@@ -21,6 +21,9 @@ from test_check_catalogs import ZONE_MARKERS, write_instruction_resources
 ROOT = Path(__file__).resolve().parents[1]
 EVIDENCE = ROOT / "bin" / "kickoff-evidence"
 TREE_ID = ROOT / "bin" / "kickoff-tree-id"
+IMPLEMENTATION_ARGV = ("./bin/test", "--changed-from", "@{upstream}")
+IMPLEMENTATION_COMMAND = "./bin/test --changed-from '@{upstream}'"
+SELECTION_SCRIPT = '#!/bin/sh\nset -eu\ntest "$1" = --changed-from\ntest "$2" = "@{upstream}"\n'
 UV = shutil.which("uv")
 assert UV is not None
 sys.path.insert(0, str(ROOT / "lib"))
@@ -108,6 +111,8 @@ def repository(tmp_path: Path) -> Path:
     (root / "bin").mkdir()
     (root / "bin" / "check").write_text("#!/bin/sh\nexit 0\n")
     (root / "bin" / "check").chmod(0o755)
+    (root / "bin/test").write_text(SELECTION_SCRIPT)
+    (root / "bin/test").chmod(0o755)
     (root / "bin" / "check-catalogs").write_text("#!/bin/sh\nexit 0\n")
     (root / "bin" / "check-catalogs").chmod(0o755)
     subprocess.run(["git", "add", "."], cwd=root, check=True)
@@ -213,6 +218,51 @@ def write_fixture_receipt(
     )
 
 
+def write_gate_manifest(manifest: Path) -> None:
+    manifest.write_text(
+        json.dumps(
+            {
+                "schema_version": 1,
+                "commands": [
+                    {
+                        "operation": "gate.implementation",
+                        "attempt": 1,
+                        "final": True,
+                        "argv": IMPLEMENTATION_ARGV,
+                    },
+                    {
+                        "operation": "gate.focused",
+                        "attempt": 1,
+                        "final": False,
+                        "argv": ["/usr/bin/true"],
+                    },
+                    {
+                        "operation": "gate.focused",
+                        "attempt": 2,
+                        "final": False,
+                        "argv": ["/usr/bin/false"],
+                    },
+                    {
+                        "operation": "gate.implementation",
+                        "attempt": 1,
+                        "final": True,
+                        "argv": ["/usr/bin/true"],
+                    },
+                    {
+                        "operation": "gate.implementation",
+                        "attempt": 2,
+                        "final": True,
+                        "argv": ["/usr/bin/true"],
+                    },
+                ],
+                "preflight_commands": [],
+            },
+            sort_keys=True,
+        )
+        + "\n"
+    )
+
+
 def initialize(
     repository: Path,
     run_dir: Path,
@@ -267,48 +317,7 @@ def initialize(
     )
     assert result.returncode == 0, result.stderr
     manifest = run_dir.parent / f"{run_dir.name}-commands.json"
-    manifest.write_text(
-        json.dumps(
-            {
-                "schema_version": 1,
-                "commands": [
-                    {
-                        "operation": "gate.check-all",
-                        "attempt": 1,
-                        "final": True,
-                        "argv": ["./bin/check", "all"],
-                    },
-                    {
-                        "operation": "gate.focused",
-                        "attempt": 1,
-                        "final": False,
-                        "argv": ["/usr/bin/true"],
-                    },
-                    {
-                        "operation": "gate.focused",
-                        "attempt": 2,
-                        "final": False,
-                        "argv": ["/usr/bin/false"],
-                    },
-                    {
-                        "operation": "gate.check-all",
-                        "attempt": 1,
-                        "final": True,
-                        "argv": ["/usr/bin/true"],
-                    },
-                    {
-                        "operation": "gate.check-all",
-                        "attempt": 2,
-                        "final": True,
-                        "argv": ["/usr/bin/true"],
-                    },
-                ],
-                "preflight_commands": [],
-            },
-            sort_keys=True,
-        )
-        + "\n"
-    )
+    write_gate_manifest(manifest)
     activated = run(
         "activate-gate-manifest",
         "--run-dir",
@@ -798,9 +807,10 @@ def review_gate_output(run_dir: Path, result: subprocess.CompletedProcess[str]):
     return reviewed
 
 
-def run_final_gate(run_dir: Path, candidate: str, artifact: Path | None = None):
+def run_final_gate(
+    run_dir: Path, candidate: str, attempt: int = 1, argv: tuple[str, ...] = IMPLEMENTATION_ARGV
+):
     repository = Path(json.loads((run_dir / "run.json").read_text())["repository_root"])
-    complete_orchestration(repository, run_dir)
     arguments = [
         "run-gate",
         "--run-dir",
@@ -808,15 +818,15 @@ def run_final_gate(run_dir: Path, candidate: str, artifact: Path | None = None):
         "--candidate",
         candidate,
         "--operation",
-        "gate.check-all",
+        "gate.implementation",
         "--attempt",
-        "1",
+        str(attempt),
         "--selection-reason",
         "Authoritative acceptance close",
+        "--final",
+        "--",
+        *argv,
     ]
-    if artifact is not None:
-        arguments.extend(["--artifact", str(artifact)])
-    arguments.extend(["--final", "--", "./bin/check", "all"])
     result = run(
         *arguments,
         cwd=repository,
@@ -919,10 +929,10 @@ def test_change_manifest_is_candidate_bound_and_detects_authority_drift(
     successor_document = dict(original_manifest)
     successor_document["commands"] = [
         {
-            "operation": "gate.check-all",
+            "operation": "gate.implementation",
             "attempt": 2,
             "final": True,
-            "argv": ["./bin/check", "all"],
+            "argv": IMPLEMENTATION_ARGV,
         }
     ]
     successor.write_text(json.dumps(successor_document, sort_keys=True) + "\n")
@@ -1169,6 +1179,58 @@ def test_revision_round_requires_and_carries_failure_analysis(
     assert run("validate", "--run-dir", str(run_dir)).returncode == 0
 
 
+def test_final_command_must_pass_under_the_active_manifest(
+    repository: Path, tmp_path: Path
+) -> None:
+    run_dir = tmp_path / "run"
+    candidate = initialize(repository, run_dir)
+    complete_orchestration(repository, run_dir)
+    first = run_final_gate(run_dir, candidate)
+    assert first.returncode == 0, first.stderr
+    validation = ("validate", "--run-dir", str(run_dir), "--level", "acceptance")
+    required = ("--required-final-command", IMPLEMENTATION_COMMAND)
+    original = run(*validation, *required)
+    assert original.returncode == 0, original.stderr
+
+    # Same product, new manifest. A different final check succeeds before the
+    # prescribed selector is rerun. Neither result alone proves acceptance.
+    old = json.loads((run_dir / "gate-manifests.jsonl").read_text())["manifest_sha256"]
+    successor = tmp_path / "successor.json"
+    extra = ("/usr/bin/true",)
+    commands = [
+        {"operation": "gate.implementation", "attempt": attempt, "final": True, "argv": argv}
+        for attempt, argv in ((2, extra), (3, IMPLEMENTATION_ARGV))
+    ]
+    successor.write_text(
+        json.dumps({"schema_version": 1, "commands": commands, "preflight_commands": []})
+    )
+    activated = run(
+        "activate-gate-manifest",
+        "--run-dir",
+        str(run_dir),
+        "--manifest",
+        str(successor),
+        "--supersedes",
+        old,
+    )
+    assert activated.returncode == 0, activated.stderr
+    other = run_final_gate(run_dir, candidate, 2, extra)
+    assert other.returncode == 0, other.stderr
+    for flags in (required, ()):
+        refused = run(*validation, *flags)
+        assert refused.returncode == 2 and "active command manifest" in refused.stderr, (
+            "MIXED FINAL GATES ACCEPTED",
+            refused.stdout,
+            refused.stderr,
+        )
+    override = run(*validation, "--required-final-command", extra[0])
+    assert override.returncode == 2 and "implementation must end with" in override.stderr
+    rerun = run_final_gate(run_dir, candidate, 3)
+    assert rerun.returncode == 0, rerun.stderr
+    accepted = run(*validation, *required)
+    assert accepted.returncode == 0, accepted.stderr
+
+
 @pytest.mark.parametrize("state", ["open", "addressed", "blocked-owner"])
 def test_final_validation_rejects_blocking_findings(
     repository: Path,
@@ -1179,8 +1241,8 @@ def test_final_validation_rejects_blocking_findings(
     candidate = initialize(repository, run_dir)
     item = finding("CODE-F001", candidate, state=state)
     assert ingest(run_dir, tmp_path, [item]).returncode == 0
-    assert run_final_gate(run_dir, candidate).returncode == 0
     complete_orchestration(repository, run_dir)
+    assert run_final_gate(run_dir, candidate).returncode == 0
 
     result = run(
         "validate",
@@ -1189,7 +1251,7 @@ def test_final_validation_rejects_blocking_findings(
         "--level",
         "acceptance",
         "--required-final-command",
-        "./bin/check all",
+        IMPLEMENTATION_COMMAND,
     )
 
     assert result.returncode == 2
@@ -1450,11 +1512,13 @@ def _assert_complete_synthetic_kickoff(
     index.write_text("# Plan\n\n## Cross-cutting concerns\n\nRetain both close gates.\n")
     captured_index = index.read_bytes()
     shutil.copy2(ROOT / "bin/check-catalogs", repository / "bin/check-catalogs")
-    # The final synthetic gate exercises the product and the real catalog checker.
-    (repository / "bin/check").write_text(
-        '#!/bin/sh\nset -eu\ntest "$1" = all\n'
+    # The implementation selection checks the product. Handoff also checks catalogs.
+    product_check = (
         f"{sys.executable} -c \"import runpy; assert runpy.run_path('code.py')['VALUE'] == 2\"\n"
-        "exec ./bin/check-catalogs\n"
+    )
+    (repository / "bin/test").write_text(SELECTION_SCRIPT + product_check)
+    (repository / "bin/check").write_text(
+        '#!/bin/sh\nset -eu\ntest "$1" = all\n' + product_check + "exec ./bin/check-catalogs\n"
     )
     partition = repository / "candidate-partition.yaml"
     if '"/.claude/**"' not in partition.read_text():
@@ -1531,48 +1595,7 @@ def _assert_complete_synthetic_kickoff(
         assert item["content_sha256"] == hashlib.sha256(governing_bytes[item["path"]]).hexdigest()
     assert index.read_bytes() == captured_index
     gate_manifest = tmp_path / "gate-manifest.json"
-    gate_manifest.write_text(
-        json.dumps(
-            {
-                "schema_version": 1,
-                "commands": [
-                    {
-                        "operation": "gate.check-all",
-                        "attempt": 1,
-                        "final": True,
-                        "argv": ["./bin/check", "all"],
-                    },
-                    {
-                        "operation": "gate.focused",
-                        "attempt": 1,
-                        "final": False,
-                        "argv": ["/usr/bin/true"],
-                    },
-                    {
-                        "operation": "gate.focused",
-                        "attempt": 2,
-                        "final": False,
-                        "argv": ["/usr/bin/false"],
-                    },
-                    {
-                        "operation": "gate.check-all",
-                        "attempt": 1,
-                        "final": True,
-                        "argv": ["/usr/bin/true"],
-                    },
-                    {
-                        "operation": "gate.check-all",
-                        "attempt": 2,
-                        "final": True,
-                        "argv": ["/usr/bin/true"],
-                    },
-                ],
-                "preflight_commands": [],
-            },
-            sort_keys=True,
-        )
-        + "\n"
-    )
+    write_gate_manifest(gate_manifest)
     activated = run(
         "activate-gate-manifest",
         "--run-dir",
@@ -2116,7 +2139,7 @@ def _assert_complete_synthetic_kickoff(
             "--candidate",
             candidate,
             "--operation",
-            "gate.check-all",
+            "gate.implementation",
             "--attempt",
             "2",
             "--selection-reason",
@@ -2145,15 +2168,14 @@ def _assert_complete_synthetic_kickoff(
         "--candidate",
         candidate,
         "--operation",
-        "gate.check-all",
+        "gate.implementation",
         "--selection-reason",
         "final proof",
         "--artifact",
         str(artifact),
         "--final",
         "--",
-        "./bin/check",
-        "all",
+        *IMPLEMENTATION_ARGV,
         cwd=repository,
     )
     assert final.returncode == 0, final.stderr
@@ -2224,7 +2246,7 @@ def _assert_complete_synthetic_kickoff(
         "--level",
         "acceptance",
         "--required-final-command",
-        "./bin/check all",
+        IMPLEMENTATION_COMMAND,
     )
     assert validated.returncode == 0, validated.stderr
     finish_span(
@@ -2271,7 +2293,7 @@ def _assert_complete_synthetic_kickoff(
         "--log-block",
         str(close_block),
         "--required-final-command",
-        "./bin/check all",
+        IMPLEMENTATION_COMMAND,
     )
     if thorough or primary:
         for relative, replacement, diagnostic in (
@@ -2714,8 +2736,7 @@ def _assert_complete_synthetic_kickoff(
         "--warning-count",
         "0",
         "--",
-        "./bin/check",
-        "all",
+        *IMPLEMENTATION_ARGV,
     )
     assert stale.returncode == 2
     assert "candidate mismatch" in stale.stderr
@@ -2949,7 +2970,7 @@ def _assert_bookkeeping_review_custody(repository: Path, tmp_path: Path) -> None
     assert "reviewed bookkeeping changed" in marked.stderr
 
     # A gate that changes only bookkeeping still fails its full-tree custody check.
-    (repository / "bin/check").write_text(
+    (repository / "bin/test").write_text(
         "#!/bin/sh\nprintf 'gate mutation\\n' >> EXECUTION_LOG.jsonl\n"
     )
     gate_dir = tmp_path / "mutating-gate"
@@ -2961,15 +2982,14 @@ def _assert_bookkeeping_review_custody(repository: Path, tmp_path: Path) -> None
         "--candidate",
         gate_candidate,
         "--operation",
-        "gate.check-all",
+        "gate.implementation",
         "--attempt",
         "1",
         "--final",
         "--selection-reason",
         "prove bookkeeping cannot hide gate mutation",
         "--",
-        "./bin/check",
-        "all",
+        *IMPLEMENTATION_ARGV,
     )
     assert gate_result.returncode == 2, gate_result.stderr
     gate_row = json.loads((gate_dir / "gates.jsonl").read_text())

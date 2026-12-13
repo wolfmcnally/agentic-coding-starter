@@ -286,7 +286,7 @@ The template's contents fall into three categories.
 
 These files encode the methodology itself, not any particular product. Copy them; replace any "Agentic Coding Starter Template" project-name references with the new project's name. Otherwise leave the structure intact.
 
-- `.claude/skills/kickoff/` in full: `SKILL.md` plus `preflight.md`, `dispatch.md`, `planning.md`, `implementation.md`, `acceptance.md`, `close.md` and `recovery.md`
+- `.claude/skills/kickoff/` in full: `SKILL.md` plus `preflight.md`, `dispatch.md`, `primary.md`, `planning.md`, `implementation.md`, `acceptance.md`, `close.md` and `recovery.md`
 - `.claude/skills/methodology/SKILL.md`
 - `.claude/skills/rule-one/SKILL.md` (universal diagnostic-learning workflow; travels atomically with its reasoning brief)
 - `.claude/skills/learn/SKILL.md` (universal cross-repo skill)
@@ -451,7 +451,7 @@ Do not gitignore the `.claude/` or `.codex/` *directories* themselves — the sk
 Then create the empty directory shape:
 
 ```text
-.claude/skills/kickoff/  # SKILL.md plus seven adjacent resources listed in Step 5
+.claude/skills/kickoff/  # SKILL.md plus adjacent resources listed in Step 5
 .claude/skills/methodology/
 .claude/skills/rule-one/
 .claude/skills/learn/
@@ -511,7 +511,7 @@ The fresh-project manifest deliberately has no migration `source_commit`. Transf
 
 Copy verbatim, then adapt project names and surface-specific build-gate commands:
 
-- `.claude/skills/kickoff/` in full: `SKILL.md` plus `preflight.md`, `dispatch.md`, `planning.md`, `implementation.md`, `acceptance.md`, `close.md` and `recovery.md`
+- `.claude/skills/kickoff/` in full: `SKILL.md` plus `preflight.md`, `dispatch.md`, `primary.md`, `planning.md`, `implementation.md`, `acceptance.md`, `close.md` and `recovery.md`
 - `.claude/skills/methodology/SKILL.md`
 - `.claude/skills/rule-one/SKILL.md`
 - `.claude/skills/learn/SKILL.md`
@@ -642,7 +642,7 @@ Generate the recipient's proof estate only after its tests, gates and hooks exis
 
 ### Step 10 — Sanity-check the bootstrap
 
-Check the instruction capability as a whole: root at most 20480 UTF-8 bytes, kickoff entry at most 10240, the hard clauses and waiver intact, four unique ordered zone markers, and concise complete brief/policy/skill/role catalogs. Read the entry and all seven adjacent resources; verify direct live links and explicit read-before-branch instructions, including recovery and follow-ups, through both canonical and Codex directory paths. Directory transfer preserves relative link depth; update every actual consumer of moved sections. Structural reachability does not prove live loading or adherence. Local Astra authority and template docs pins remain excluded.
+Check the instruction capability as a whole: root at most 20480 UTF-8 bytes, kickoff entry at most 10240, the hard clauses and waiver intact, four unique ordered zone markers, and concise complete brief/policy/skill/role catalogs. Read the entry and all adjacent resources; verify direct live links and explicit read-before-branch instructions, including recovery and follow-ups, through both canonical and Codex directory paths. Directory transfer preserves relative link depth; update every actual consumer of moved sections. Structural reachability does not prove live loading or adherence. Local Astra authority and template docs pins remain excluded.
 
 
 Before declaring the bootstrap complete, verify:
@@ -690,7 +690,7 @@ When adapting, edit these files (and only these) to reflect those choices:
 - `AGENTS.md` — reflects all of them.
 - `plan/INDEX.md` Cross-Cutting Concerns — duplicates the invariants from `AGENTS.md`.
 - `bin/setup`, `bin/test`, `bin/check`, `bin/check-receipt`, runtime wrapper, version declaration, manifest, lockfile, and their behavioral tests — one atomic implementation.
-- `.claude/skills/kickoff/` in full: `SKILL.md` plus `preflight.md`, `dispatch.md`, `planning.md`, `implementation.md`, `acceptance.md`, `close.md` and `recovery.md` and the four canonical agents — call the canonical focused/full mappings.
+- `.claude/skills/kickoff/` in full: `SKILL.md` plus `preflight.md`, `dispatch.md`, `primary.md`, `planning.md`, `implementation.md`, `acceptance.md`, `close.md` and `recovery.md` and the four canonical agents — call the canonical focused/full mappings.
 - `bin/kickoff-tree-id`, `bin/kickoff-evidence`, and `policies/orchestration-evidence.md` — preserve candidate-bound review, revision packets, implementation-final-gate evidence, and the separate post-bookkeeping handoff gate.
 
 Anything else that needs to change probably indicates a bootstrap deviation that should be questioned, not normalized.
@@ -738,7 +738,7 @@ Bootstrap is complete when **all** of the following hold:
     only Phase 1, no sketches are required.
 [ ] Only the in-flight major phase has sub-phase files drafted, and only as
     many as `.claude/skills/kickoff/preflight.md` Step 1a and `.claude/skills/kickoff/close.md` Step 9a have produced so far. At bootstrap there are no child files. Authorized children are JIT; coherent major phases need none.
-[ ] The complete .claude/skills/kickoff/ directory exists, entry and seven resources, adapted for this project’s
+[ ] The complete .claude/skills/kickoff/ directory exists, entry and all resources, adapted for this project’s
     surfaces and build gates
 [ ] .claude/skills/methodology/SKILL.md exists (verbatim from template)
 [ ] .claude/skills/rule-one/SKILL.md exists (verbatim from template)

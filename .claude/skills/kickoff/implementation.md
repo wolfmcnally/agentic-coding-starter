@@ -1,15 +1,6 @@
-# Kickoff — Implementation and code review
+# Kickoff — Delegated implementation and code review
 
-## Primary-mode Steps 5–6
-
-Read and apply the shared [scope and simplicity duties](../../../policies/four-canonical-agents.md#scope-and-simplicity-duties) to inline implementation and independent code advice.
-
-The invoking instance implements the plan itself and runs focused falsifying checks. It retains planning/research authority within the shared budget, adjusts ordinary implementation choices, and captures the actual delta. Do not dispatch or synthesize a coder role.
-
-Obtain the required independent code advice through the receipt's critic target. The pinned watcher supplies advisory authority and schema; ingest the report against its real candidate and span. Finish every candidate edit before the dispatch and keep the candidate frozen until the report returns — tests included; while it runs, confine work to reads and artifacts outside the captured candidate, and queue even a correct fix ([review-lanes.md](../../../policies/review-lanes.md)). A dispatch whose candidate moved is refused, and its findings are observations, never accepted evidence. Self-inspect the complete result and decide which recommendations to adopt, decline or defer. A correction after advice needs fresh relevant tests and the primary's delta assessment, not automatic re-review. A second critique is optional for a recorded concrete cause and is the default maximum across continuations; only the single-use User exception in [orchestration-evidence.md](../../../policies/orchestration-evidence.md#single-use-owner-exception) can admit one more code review. Continued adviser disagreement has no veto.
-
-Before acceptance, write a JSON input containing delta_assessment, requirements_checked and dispositions. Each material finding is addressed by its `report_id:id`; each row has finding, action (adopt/decline/defer), reason and verification. Adopted changes name their verification. Pass it to the pinned `accept-primary --run-dir <run> --input <file>`. That operation captures the actual candidate and report digest. It does not replace objective gates. Proceed to the shared acceptance resource. The remaining coder/critic approval loop below governs delegated mode only.
-
+For delegated mode only. In primary mode read [primary.md](primary.md) instead.
 
 Read this resource before executing its branch. Enter through [SKILL.md](SKILL.md); its resource table defines the order. Read [dispatch.md](dispatch.md) before every role invocation. Before any failure, resume or operator-input branch, read [recovery.md](recovery.md).
 

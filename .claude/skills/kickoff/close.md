@@ -1,9 +1,6 @@
 # Kickoff — Bookkeeping, handoff and delivery
 
-## Authority-mode interpretation
-
-Read the frozen workflow mode. Product primary mode dispatches only independent advisory reviewers, retains planning/coding on the invoking instance, and accepts through a current primary decision plus required checks. A reviewer verdict or remaining suggestion cannot block it. Second review/critique requires recorded cause; two passes per stage is the default maximum across continuations, subject only to the explicit single-use User exception in [orchestration-evidence.md](../../../policies/orchestration-evidence.md#single-use-owner-exception). Candidate changes require truthful delta assessment and fresh tests, not mandatory additional advice. Delegated product mode retains the approval/revision procedures below. Methodology work follows the separate primary one-shot route with no delegated role or independent review and with commit/push authority after required checks.
-
+Check the frozen mode against [authority routing](SKILL.md#authority-routing). Primary acceptance uses advisory reports and a current primary decision. Delegated acceptance requires the applicable approvals.
 
 Inter-phase corrections use the append-only `END (correction)` format in [`policies/log-discipline.md`](../../../policies/log-discipline.md#follow-up-correction-format), recording the phase recommendation and operator ruling without formal reviews or fabricated phase evidence. Preserve completed status/history; the normal phase status, acceptance-close and END machinery below applies only to actual phase/sub-phase work. Validation and the final full handoff gate still apply to both routes.
 
@@ -19,7 +16,7 @@ Prepare the real successor and relevant authorities before final review. A child
 
 ### Shared ripple procedure (child and major close)
 
-Before acceptance, read the prepared END block, reviewer and critic verdicts, and affected downstream phase files. Identify every pinned name, path, value and decision; classify each propagation as AUTO or DECIDE under [phase-ripple.md](../../../policies/phase-ripple.md). Resolve every DECIDE gate before accepted close. After the recorded ledger transition is verified, apply the prepared AUTO edits to incomplete downstream phases and append actual outcomes before the final handoff gate. A non-final child runs this procedure against its drafted successor and affected later phases; parent completion runs it against subsequent major phases. Never edit the completed phase or claim a planned edit already happened.
+Before acceptance, read the prepared END block, primary advice and dispositions or delegated verdicts, and affected downstream phase files. Identify every pinned name, path, value and decision; classify each propagation as AUTO or DECIDE under [phase-ripple.md](../../../policies/phase-ripple.md). Resolve every DECIDE gate before accepted close. After the recorded ledger transition is verified, apply the prepared AUTO edits to incomplete downstream phases and append actual outcomes before the final handoff gate. A non-final child runs this procedure against its drafted successor and affected later phases; parent completion runs it against subsequent major phases. Never edit the completed phase or claim a planned edit already happened.
 
 ### Step 9b: Ripple and select the next real work
 
@@ -60,6 +57,9 @@ Follow-up route (per `policies/review-lanes.md`):
 - N/A (initial implementation) | inserted phase/sub-phase with formal planning/reviews — <risk/size reason>
 - Phase recommendation and operator ruling: <inserted sub-phase recommendation and attributable choice, or existing authority for a small low-risk correction>
 
+Authority mode: <primary with advisory reports and dispositions | delegated with applicable verdicts>
+For inline work report inline ownership and orchestration timing. Mark omitted stages with their actual lane or route. Use the role fields only for dispatched attempts.
+
 Role model/venue (per `policies/role-models.md`) — orchestrated by <claude|codex|agy>:
 - Preflight: OK (<validated targets>) | N/A (every role native)
 - Planner: requested model=<model> effort=<effort|default> venue=<native|claude|codex> <annotate any authorized recovery with its reason and authority>
@@ -99,7 +99,7 @@ Wall-clock observations:
 - <material operation; substantial safe improvement used or surfaced; why guarantees were preserved> | None
 
 Acceptance (per `policies/human-in-the-loop.md`):
-- Objective (independently reviewed, gate-proved, candidate-bound): <named criteria> | None
+- Objective (applicable review contract met, gate-proved, candidate-bound): <named criteria> | None
 - Parked for the user: <named manual, perceptual, product, or custody criteria, and the `User Demo:` protocol when unrun> | None
 
 Delivery:

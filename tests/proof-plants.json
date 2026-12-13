@@ -98,6 +98,15 @@
       "with": "        print(\"\\n\".join(sorted(DRIFT)))\n        return 0"
     }
   },
+  "pytest:tests/test_check_catalogs.py::test_tracked_markdown_deleted_from_worktree_is_not_read_as_a_source": {
+    "defect": "Drop the primary resource from the checker inventory.",
+    "expect": "MISSING RESOURCE DIAGNOSTIC: primary.md",
+    "plant": {
+      "path": "bin/check-catalogs",
+      "replace": "        \"primary.md\",\n",
+      "with": ""
+    }
+  },
   "pytest:tests/test_check_release_worktrees.py::test_a_directory_below_the_checkout_top_is_not_a_release_checkout": {
     "defect": "The root is not compared with the top of the checkout",
     "expect": "DIRECTORY BELOW THE CHECKOUT TOP PASSED",
@@ -323,6 +332,15 @@
       "with": "    run_dir = require_persistent_directory(\n"
     }
   },
+  "pytest:tests/test_kickoff_evidence.py::test_final_command_must_pass_under_the_active_manifest": {
+    "defect": "Accept any successful final command from the current manifest.",
+    "expect": "MIXED FINAL GATES ACCEPTED",
+    "plant": {
+      "path": "bin/kickoff-evidence",
+      "replace": "            and gate[\"command\"] == required_command\n",
+      "with": ""
+    }
+  },
   "pytest:tests/test_kickoff_evidence.py::test_historical_advice_attestation_preserves_originals[historical-gap]": {
     "defect": "Evidence refusals exit successfully",
     "expect": "failed",
@@ -465,6 +483,15 @@
       "path": "bin/normalize-final-newline",
       "replace": "            raise ValueError(\"path is outside the admitted bookkeeping repair set\")",
       "with": "            pass"
+    }
+  },
+  "pytest:tests/test_methodology_toolchain_contract.py::test_scope_and_simplicity_duties_reach_role_assignments": {
+    "defect": "Remove the shared duty link from primary instructions.",
+    "expect": "INLINE DUTY LOAD LOST: primary.md",
+    "plant": {
+      "path": ".claude/skills/kickoff/primary.md",
+      "replace": "four-canonical-agents.md#scope-and-simplicity-duties",
+      "with": "four-canonical-agents.md"
     }
   },
   "pytest:tests/test_methodology_toolchain_contract.py::test_travelling_migration_proofs_run_without_donor_history": {

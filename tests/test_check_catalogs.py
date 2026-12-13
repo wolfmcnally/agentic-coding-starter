@@ -16,6 +16,7 @@ CHECKER = ROOT / "bin" / "check-catalogs"
 RESOURCES = (
     "preflight.md",
     "dispatch.md",
+    "primary.md",
     "planning.md",
     "implementation.md",
     "acceptance.md",
@@ -306,7 +307,10 @@ def _assert_instruction_delivery(root: Path) -> None:
             resource.unlink()
             missing = run(root)
             assert missing.returncode == 1
-            assert f"kickoff/{name}\trequired resource is unreadable" in missing.stdout
+            assert f"kickoff/{name}\trequired resource is unreadable" in missing.stdout, (
+                f"MISSING RESOURCE DIAGNOSTIC: {name}",
+                missing.stdout,
+            )
             resource.mkdir()
             try:
                 not_a_file = run(root)

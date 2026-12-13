@@ -986,11 +986,10 @@ def test_scope_and_simplicity_duties_reach_role_assignments() -> None:
         body = (REPO_ROOT / f".claude/agents/{role}.md").read_text()
         assert pointer in body.split("## Inputs", 1)[0], f"ROLE DUTY LOAD LOST: {role}"
     skill = REPO_ROOT / ".claude/skills/kickoff"
-    for resource in ("planning.md", "implementation.md"):
-        primary = (skill / resource).read_text().split("### Step ", 1)[0]
-        assert "four-canonical-agents.md#scope-and-simplicity-duties" in primary, (
-            f"INLINE DUTY LOAD LOST: {resource}"
-        )
+    primary = (skill / "primary.md").read_text()
+    assert "four-canonical-agents.md#scope-and-simplicity-duties" in primary, (
+        "INLINE DUTY LOAD LOST: primary.md"
+    )
     dispatch = (skill / "dispatch.md").read_text()
     assert "Every role assignment must require loading and applying" in dispatch and (
         "four-canonical-agents.md#scope-and-simplicity-duties" in dispatch

@@ -68,14 +68,15 @@ Committed documentation must use the bare skill name in harness-neutral prose (f
 
 `AGENTS.md` must not exceed 20480 UTF-8 bytes and `.claude/skills/kickoff/SKILL.md` must not exceed 10240 UTF-8 bytes. The ceilings were raised from 16384 and 8192 on 2026-09-05 by operator decision, after the root file reached 8 bytes of headroom while every new brief or policy requires a catalog row in it; the budget constrains sprawl and must never be met by deleting an obligation. The root ceiling also spends a documented external budget: [`../briefs/session-context-compaction.md`](../briefs/session-context-compaction.md) records a 32 KiB default combined project-instruction budget of which this repository's root file is only one contribution, so the retired 16384 was half of it and 20480 is 62.5%, leaving 12288 bytes for every other instruction source in the chain — including the operator's own machine-wide and nested files, which this repository cannot see or bound. That arithmetic was put to the operator on 2026-09-05 with the raise already applied, and they ratified 20480 knowing it; the entry ceiling is unaffected, since skill bodies are progressively disclosed and sit outside that budget. Any further raise re-opens this question rather than inheriting the answer. Preserve the root hard-rule clauses and restriction/waiver paragraph, essential invariants, complete concise brief/policy/skill/role catalogs, reading order and toolchain/delivery boundaries. Its four zone markers occur exactly once in order: `PROJECT_CONTEXT_START`, `PROJECT_CONTEXT_END`, `METHODOLOGY_CONTRACT_START`, `METHODOLOGY_CONTRACT_END`, each in an HTML comment. Remove repetition before moving extended explanations to existing canonical owners; a byte ceiling never authorizes deleting an obligation.
 
-The kickoff entry directly links all seven adjacent resources and explicitly orders reading each before executing its branch:
+The kickoff entry directly links all adjacent resources and explicitly orders reading each before executing its branch:
 
 | Resource | Read before |
 |---|---|
 | `preflight.md` | phase selection, lane decisions, startup and evidence initialization |
 | `dispatch.md` | every role registration or invocation |
-| `planning.md` | planning and independent plan review |
-| `implementation.md` | coding and independent code review |
+| `primary.md` | inline planning, implementation, independent advice and primary decisions |
+| `planning.md` | delegated planning and independent plan review |
+| `implementation.md` | delegated coding and independent code review |
 | `acceptance.md` | acceptance, implementation-candidate gate and accepted major close |
 | `close.md` | preparing END, status/ripple/lessons/report bookkeeping, handoff gate and delivery |
 | `recovery.md` | operator decisions, refusals, recovery, continuity and follow-ups |

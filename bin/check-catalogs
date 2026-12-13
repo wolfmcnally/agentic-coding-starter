@@ -149,6 +149,7 @@ def check_instruction_delivery(instructions: str) -> None:
     for name in (
         "preflight.md",
         "dispatch.md",
+        "primary.md",
         "planning.md",
         "implementation.md",
         "acceptance.md",

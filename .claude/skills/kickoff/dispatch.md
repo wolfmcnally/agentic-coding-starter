@@ -1,9 +1,6 @@
 # Kickoff — Shared role dispatch
 
-## Authority-mode interpretation
-
-Read the frozen workflow mode. Product primary mode dispatches only independent advisory reviewers, retains planning/coding on the invoking instance, and accepts through a current primary decision plus required checks. A reviewer verdict or remaining suggestion cannot block it. Second review/critique requires recorded cause; two passes per stage is the default maximum across continuations, subject only to the explicit single-use User exception in [orchestration-evidence.md](../../../policies/orchestration-evidence.md#single-use-owner-exception). Candidate changes require truthful delta assessment and fresh tests, not mandatory additional advice. Delegated product mode retains the approval/revision procedures below. Methodology work follows the separate primary one-shot route with no delegated role or independent review and with commit/push authority after required checks.
-
+Check the frozen mode against [authority routing](SKILL.md#authority-routing). Primary acceptance uses advisory reports and a current primary decision. Delegated acceptance requires the applicable approvals.
 
 Read this resource before executing its branch. Enter through [SKILL.md](SKILL.md); its resource table defines the order. Before any failure, resume or operator-input branch, read [recovery.md](recovery.md).
 
@@ -12,6 +9,8 @@ Read this resource before executing its branch. Enter through [SKILL.md](SKILL.m
 Prefer an available supported cross-harness launcher and communication surface over direct native harness launches. Apply [optional cross-harness coordination](../../../policies/role-models.md#optional-cross-harness-coordination) before choosing a dispatch mechanism. Launch and messaging capabilities are independent; prefer supported communication even if the role uses direct execution. Verify the intended current recipient, exact role scope and the selected surface's actual lifecycle/evidence support. Record the route and qualification basis or concrete fallback reason in existing run artifacts.
 
 When no supported cross-harness launch path is available, use the existing direct native dispatch path. Optional absence does not block kickoff or authorize installation, credentials, identity/access changes, a different model or another role. The direct-path procedures below remain fully supported. An integrated path must carry the same generated execution contract through the existing enforcing watcher or a qualified supported host interface; do not replace its controls with prompt assurances or fabricated receipts. Message acceptance and delivery are not terminal work or operator approval. A denied or uncertain launch is not retried through another transport; inspect actual state and follow governed recovery before any authorized retry.
+
+When Step 1a elaborated the phase, tell the plan reviewer which decisions were newly pinned and require them to inspect the phase text alongside the plan in either mode.
 
 Before every role attempt, atomically run `$EVIDENCE_TOOL register-role-attempt` with its stable operation (`role.plan`, `role.plan-review`, `role.implement`, or `role.code-review`), attempt, role, harness, resolved model/effort, reason, and a per-attempt `--output` file directly under `$RUN_DIR`. Never pass the append-only `role-attempts.jsonl` ledger as a registration.
 
