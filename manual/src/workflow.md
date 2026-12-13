@@ -32,11 +32,13 @@ Planners and implementers must keep work within the authorized scope, reuse exis
 
 ## Prove and deliver the candidate
 
-Use focused tests during implementation. The implementation-candidate sequence ends with changed-path test selection. After every tracked close write, run the full handoff gate on the exact tree being delivered. No tracked write follows a successful handoff gate.
+Use focused tests during implementation. Finish the implementation checks with the changed-path selection below. One successful result must cover that command, the current product and the active command manifest together. If you replace the manifest, rerun the selection even if the code stayed the same.
 
 ```sh
 ./bin/test --changed-from '@{upstream}'
 ```
+
+After all tracked close writes, run the full handoff gate once on the exact tree being delivered. Make no further tracked changes after it passes.
 
 ```sh
 ./bin/check all

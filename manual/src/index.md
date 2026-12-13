@@ -1,6 +1,6 @@
 # Agentic Coding Starter
 
-Starter is a working template for building software with coding agents. It gives a project a written brief, a phased plan, reusable skills, independent product review, and executable checks. The operator controls consequential decisions and judges the resulting product.
+When a coding agent reports that tests passed, how do you know it checked the version you’re about to ship? Starter ties each check to the work it tested and keeps the plan, review and results together in your repository. The operator controls consequential decisions and judges the resulting product.
 
 Wolf McNally created and maintains Starter. His [Encyclopedia of Agentic Coding Patterns](https://aipatternbook.com/) explains the broader vocabulary and patterns behind agentic development.
 

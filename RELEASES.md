@@ -1,5 +1,18 @@
 # Starter Releases
 
+## 1.11.1 — 2026-12-13
+
+A passing check on an earlier set of commands could combine with a different check on the current set and let a phase close. Starter now requires one successful result for the prescribed changed-path test on the current product under the active command manifest. If you replace the manifest, rerun the selection. The full handoff gate still follows all tracked close writes.
+
+Primary agents now read a shorter procedure for inline planning, implementation and independent advice. Delegated work keeps its approval steps. Review requirements and evidence defaults are unchanged.
+
+This patch corrects enforcement and instructions for the existing workflow.
+
+Transfers:
+
+- **Implementation acceptance** — carry `bin/kickoff-evidence`, the regression in `tests/test_kickoff_evidence.py`, the build-gates, orchestration-evidence and review-lanes policies, and matching kickoff acceptance and close instructions together.
+- **Mode-specific instructions** — carry the kickoff entry and its adjacent resources including `primary.md`, the learn, teach and stamp inventories, cross-harness parity policy, catalog checker, catalog and toolchain contract tests, and corresponding bootstrap and orchestration references together. Reconcile both sets of instructions in one pass. Admit proofs locally and leave Starter's proof records behind.
+
 ## 1.11.0 — 2026-12-10
 
 Makes phase qualification independent of which harness runs it. `kickoff-config` now names the invoking harness from that harness's own native marker instead of assuming any non-Claude session is Codex: `CLAUDECODE=1` for Claude Code, `CODEX_THREAD_ID` for Codex and `ANTIGRAVITY_AGENT=1` for Antigravity, with no marker still meaning Codex. Two markers at once refuse as ambiguous rather than letting an inherited marker decide identity, and `kickoff-evidence init` refuses a preflight receipt created by a different invoking harness. Later validation, acceptance and close in another harness are unaffected; only init binds the harness the preflight qualified. A project may opt in an Antigravity primary by listing `agy` in `workflow.allowed_harnesses` and pinning `primary_models.agy`, an eligible primary model (built-in `neon`) and `adviser_models.agy`. Antigravity runs kickoff only as an eligible primary in primary mode, with independent advisers on a directly launched harness; delegated mode and fallback to the Antigravity primary refuse. Its usage windows are recorded as not covered, a collection gap rather than a failed requirement. The default configuration, Claude and Codex behavior and their verifiers are unchanged, and no existing valid configuration is refused. The opt-in route was qualified by a live synthetic Antigravity primary run through preflight, init, independent plan review and code critique, the implementation-candidate gate and accepted close; that run's evidence stays private and is not a recipient claim.
