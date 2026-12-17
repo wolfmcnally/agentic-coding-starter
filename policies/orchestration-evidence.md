@@ -277,3 +277,9 @@ Cross-boot trace handling uses the separate interruption observation in [executi
 ## Mechanical authoring
 
 Compose a candidate declaration with `./bin/check-candidate-partition --write-input <patterns.json>`; supply active and bookkeeping arrays of approved patterns. Schema and exact supported YAML quoting are generated. Existing declarations require `--expect-sha256 <current-digest>`. The same parser and complete tracked-path classification check the proposal before publication. Classification remains a substantive owner decision, never an inferred exclusion.
+
+## Bounded storage and evidence pruning
+
+Durable retention applies to audit receipts, manifests, digests, logs, failure records and revision packets, not to unbounded historical copies of heavy reproducible build trees. When a test, qualification or packaging harness must copy or install a large dependency tree, consumer closure, app bundle, render dump or cache outside temporary scratch so a verifier can inspect it after the run, retain at most the latest completed run by pruning prior completed sibling directories (preserving any active or explicitly pinned baseline pointer) rather than accumulating a new multi-megabyte copy on every invocation.
+
+Prune aged accepted run directories under `.kickoff/runs` with `./bin/kickoff-evidence prune [--keep-recent <N>] [--max-age-days <D>] [--apply]`. Dry-run is the default and deletes nothing. Pruning fails closed: it preserves every active or unclosed run, every failed or parked run, every run referenced in `ancestor_acceptance` by a kept run, the newest `--keep-recent` accepted runs (default 5), and any run modified within `--max-age-days` (default 14). Prune dead throwaway-checkout entries in the shared execution-telemetry state root with `./bin/execution-telemetry prune-stale-roots [--apply]`, which removes only repo-key directories whose readable traces all point to nonexistent `engine_root` paths.

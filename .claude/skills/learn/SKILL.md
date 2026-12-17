@@ -192,7 +192,18 @@ toolchain stubs; source-text assertions alone do not satisfy the behavioral
 coverage floor. A Rule One proposal must name both
 `.claude/skills/rule-one/SKILL.md` and
 `briefs/rule-one-diagnostic-learning.md`, including an explicit `UNCHANGED`
-compatibility finding when one member requires no write.
+compatibility finding when one member requires no write. When absorbing
+storage-hygiene and test-isolation updates (`tests/conftest.py`,
+`lib/agentic_starter/test_runner.py`, `lib/agentic_starter/execution_telemetry.py`,
+`bin/execution-telemetry`, `bin/kickoff-evidence` and the bounded-storage
+policies), merge the fixture-isolation helpers into any existing
+`tests/conftest.py`, retroactively audit this repository's own test,
+packaging and qualification scripts for unpruned per-run retention of heavy
+reproducible trees (`build/evidence/`, `.kickoff/`, `.gates/`, external state
+dirs) so those scripts prune older completed sibling runs while keeping the
+latest, and surface dry-run-first cleanup (`./bin/kickoff-evidence prune`,
+`./bin/execution-telemetry prune-stale-roots`, `uv cache prune`, and
+enumerated stale evidence directories) in the Stage 3 plan.
 
 ## Proposed write set (will only be applied after approval)
 

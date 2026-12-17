@@ -573,3 +573,55 @@ def test_cli_malformed_ledger_fails_closed_without_traceback(tmp_path: Path) -> 
     assert result.stdout == ""
     assert "invalid ledger row 1" in result.stderr
     assert "Traceback" not in result.stderr
+
+
+def test_prune_stale_state_roots_removes_only_dead_engine_roots(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Dry-run reports stale repo keys; --apply removes only dead roots, failing closed."""
+    spool = tmp_path / "telemetry-state"
+    monkeypatch.setenv("AGENTIC_STARTER_EXECUTION_TELEMETRY_DIR", str(spool))
+
+    live_repo = tmp_path / "live-repo"
+    live_repo.mkdir()
+    dead_repo = tmp_path / "dead-repo"
+    dead_repo.mkdir()
+
+    live_key = telemetry.repo_key(live_repo)
+    dead_key = telemetry.repo_key(dead_repo)
+
+    live_trace = spool / live_key / ("a" * 32)
+    live_trace.mkdir(parents=True)
+    (live_trace / "trace.json").write_text(
+        json.dumps({"engine_root": str(live_repo), "trace_id": "a" * 32}),
+        encoding="utf-8",
+    )
+    dead_trace = spool / dead_key / ("b" * 32)
+    dead_trace.mkdir(parents=True)
+    (dead_trace / "trace.json").write_text(
+        json.dumps({"engine_root": str(dead_repo), "trace_id": "b" * 32}),
+        encoding="utf-8",
+    )
+    ambiguous = spool / "ambiguous000" / ("c" * 32)
+    ambiguous.mkdir(parents=True)
+    (ambiguous / "trace.json").write_text("{not-json", encoding="utf-8")
+
+    dead_repo.rmdir()
+
+    dry = cli("prune-stale-roots")
+    assert dry.returncode == 0, dry.stderr
+    dry_data = json.loads(dry.stdout)
+    assert dry_data["apply"] is False
+    assert [row["repo_key"] for row in dry_data["stale_roots"]] == [dead_key]
+    assert dry_data["removed"] == 0
+    assert (spool / dead_key).is_dir()
+
+    applied = cli("prune-stale-roots", "--apply")
+    assert applied.returncode == 0, applied.stderr
+    applied_data = json.loads(applied.stdout)
+    assert applied_data["apply"] is True
+    assert not (spool / dead_key).exists(), "DEAD ENGINE ROOT REMAINED AFTER PRUNE"
+    assert applied_data["removed"] == 1
+    assert applied_data["kept"] == 2
+    assert (spool / live_key).is_dir(), "LIVE ENGINE ROOT WAS REMOVED"
+    assert (spool / "ambiguous000").is_dir(), "AMBIGUOUS STATE ROOT WAS REMOVED"

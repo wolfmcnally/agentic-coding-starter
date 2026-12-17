@@ -9,7 +9,7 @@
   bin/kickoff-config set-models [<harness>] <role>.model=<model> [<role>.effort=<effort>] ...
   bin/kickoff-config apply-preset quality|balanced|economy [--review same-harness|cross-vendor]
   bin/kickoff-config reset models|research|timeouts|budgets|all
-  bin/kickoff-config preflight --receipt <path>
+  bin/kickoff-config preflight [--primary-model <selector>] --receipt <path>
   bin/kickoff-config prepare-external-preflight --directory <path> [identity/scope options]
   bin/kickoff-config collect-external-preflight --directory <path> [evidence/output options]
   bin/kickoff-config verify-preflight-receipt --receipt <path>
@@ -146,7 +146,12 @@ MODEL_EFFORTS = {
 }
 MODEL_EFFORTS["codex"] = ("low", "medium", "high", "xhigh")
 MODEL_EFFORTS["default"] = ()
-EFFORTS = tuple(dict.fromkeys(effort for values in MODEL_EFFORTS.values() for effort in values))
+# CLI vocabulary only. No built-in pin grants persistent effort. The selected
+# Codex target must explicitly declare it before an edit or dispatch can pass.
+EFFORTS = (
+    *dict.fromkeys(effort for values in MODEL_EFFORTS.values() for effort in values),
+    "persistent",
+)
 PRESETS = ("quality", "balanced", "economy")
 # Adopted effort per model for high-quality coding: the level each vendor ties to work
 # where verification and checking matter, not its default start.
@@ -312,6 +317,8 @@ def validate_model_fields(value: Any, label: str) -> tuple[str, str | None]:
         die(f"reasoning effort cannot be overridden for '{model}'")
     if effort not in efforts:
         die(f"unknown reasoning effort '{effort}' for '{model}' (efforts: {' '.join(efforts)})")
+    if effort == "persistent" and model not in CODEX_MODELS:
+        die(f"persistent effort requires a Codex target, got '{model}'")
     return model, effort
 
 
@@ -648,8 +655,25 @@ def show_research(section: MutableMapping[str, Any] | None) -> None:
 
 def show(document: MutableMapping[str, Any], scope: str) -> None:
     if scope in ("all", "workflow"):
+        harness = detect_harness()
+        allowed = workflow.settings(document)["allowed_harnesses"]
         try:
-            print(json.dumps(workflow.resolve(document, detect_harness()), indent=2))
+            if harness in allowed:
+                print(json.dumps(workflow.resolve(document, harness), indent=2))
+            else:
+                print(
+                    json.dumps(
+                        {
+                            "invoking_harness": harness,
+                            "permitted_for_kickoff": False,
+                            "allowed_harnesses": allowed,
+                            "workflows": {
+                                name: workflow.resolve(document, name) for name in allowed
+                            },
+                        },
+                        indent=2,
+                    )
+                )
         except workflow.WorkflowError as exc:
             die(str(exc))
     if scope in ("all", "models"):

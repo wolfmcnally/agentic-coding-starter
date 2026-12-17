@@ -18,9 +18,9 @@ Do not retry a denied or uncertain launch through another transport. Once an att
 
 `workflow` in `kickoff.yaml` owns `mode: auto|primary|delegated`, explicit `primary_models` pins per harness, `eligible_primary_models`, `review_preference: cross-vendor|same-harness`, `allowed_harnesses`, ordered `adviser_models` per invoking harness and review role, and deployment `targets`. Auto resolves an eligible primary to inline planning/coding and independent advisory review; other configured primaries use delegated approval-gated roles. Unknown deployment identities require explicit configuration. An explicit primary request cannot elevate an ineligible model. The invoking session must compare its actual harness/model metadata with the primary pin and use `preflight --primary-model <selector>` on disagreement; a configured identity is not provider-reported proof.
 
-Shipped primary pins follow each provider's recommended lead coding model: Opus (Claude Opus 5.5) for Claude and Sol (GPT-6.1 Sol) for Codex. The shipped delegated role pins and advisers are the same two models: Opus runs every delegated role under a Claude orchestrator and advises Codex work, and Sol does the same the other way round. Both are pinned at `high`. Each vendor's default start is lower, `medium` for Opus 5.5 and the client's own default for GPT-6.1 Sol, and each names a higher level for work where checking matters: Anthropic gives `high` for work where verification matters or edge cases are likely, and OpenAI says to raise effort for tasks that need more planning, analysis or checking. `high` is this repository's reading of that guidance for high-quality coding; neither vendor supports going above it without a measured gain, and none has been measured here. Fable and Astra remain selectable, remain eligible escalation primaries for work where the lead model at `high` still falls short, and remain what the quality preset selects, also at `high`. Primary effort belongs to the invoking session and is not machine-observable, so set it there rather than in `role_models`; `high` is the recommended setting for it too. These are settings adopted by the operator, not measured rankings; a phase whose evidence shows the effort is too low raises effort before switching model. Rationale and dated sources are in the template's Astra-era development brief, which is about the template and does not transfer. Cross-provider review by the other provider's lead model is preferred when permitted. Single-provider users select permitted harnesses; review uses a fresh instance of the same primary model. The primary's capability determines authority, not the adviser's vendor or relative strength. Explicitly configured weaker advisers remain advisory when the primary is eligible.
+Shipped primary pins follow each provider's recommended lead coding model: Opus (Claude Opus 5.5) for Claude and Sol (GPT-6.1 Sol) for Codex. The shipped delegated role pins and advisers are the same two models: Opus runs every delegated role under a Claude orchestrator and advises Codex work, and Sol does the same the other way round. Both are pinned at `high`. Each vendor's default start is lower, `medium` for Opus 5.5 and the client's own default for GPT-6.1 Sol, and each names a higher level for work where checking matters: Anthropic gives `high` for work where verification matters or edge cases are likely, and OpenAI says to raise effort for tasks that need more planning, analysis or checking. `high` is this repository's reading of that guidance for high-quality coding; neither vendor supports going above it without a measured gain, and none has been measured here. Fable and Astra remain selectable, remain eligible escalation primaries for work where the lead model at `high` still falls short, and remain what the quality preset selects, also at `high`. Primary effort belongs to the invoking session. Check it there when native metadata is available. Kickoff does not measure it or set it through `role_models`. The recommended primary effort is `high`. These are settings adopted by the operator, not measured rankings; a phase whose evidence shows the effort is too low raises effort before switching model. Rationale and dated sources are in the template's Astra-era development brief, which is about the template and does not transfer. Cross-provider review by the other provider's lead model is preferred when permitted. Single-provider users select permitted harnesses; review uses a fresh instance of the same primary model. The primary's capability determines authority, not the adviser's vendor or relative strength. Explicitly configured weaker advisers remain advisory when the primary is eligible.
 
-`show workflow` displays the resolution; `set-workflow --file <json>` validates and atomically replaces just that section. `reset workflow` restores its defaults. Existing quality/balanced/economy `apply-preset` commands are explicit delegated role bundles; they select delegated mode. Ordinary `role_models` pins remain authoritative in delegated mode. Resetting all or stamping ships auto primary selection with cross-provider preference. Planner/coder pins are dormant when those activities run inline.
+`show workflow` displays the resolution; `set-workflow --file <json>` validates and atomically replaces just that section. `reset workflow` restores its defaults. Existing quality/balanced/economy `apply-preset` commands are explicit delegated role bundles; they select delegated mode. Ordinary `role_models` pins remain authoritative in delegated mode. Resetting all or stamping ships auto primary selection with cross-provider preference. Planner/coder pins are dormant when those activities run inline. `workflow.allowed_harnesses` governs only `kickoff` qualification (`preflight` and `init`); read-only `show` inspection, `./bin/check` and commits succeed from any invoking harness or shell.
 
 Resolve restrictions before usage queries and model probes. Missing cross-provider executables use the allowed same-provider primary instance. Other access failures are explicit; do not reinterpret transient errors or terminal policy refusals as permission to switch provider or billing route. Freeze the resolved mode, targets, usage outcome and fallback reasons in the receipt and run. Reconfiguration never erases earlier advice or resets its two-pass limit.
 
@@ -35,6 +35,28 @@ Associate shared and model-scoped limits with the selected account/backend; subs
 ### Explicit deployment targets
 
 A custom selector in `workflow.targets` declares `harness`, exact `model`, `provider`, `backend`, `auth: subscription|configured`, supported `efforts`, applicable `usage_windows` (empty uses known shared/model windows), `terms`, `credential_env`, and `backend_env`. Configured backends require a nonempty operator-supplied handling authority in `terms`; successful preflight is not ZDR certification. Use the existing harness's configured backend and credentials. Subscription targets scrub ambient API keys; configured targets retain their intended backend credentials. A selector must identify one actual route; never use an alias to silently change providers. New cloud SDK adapters and resource provisioning are outside this contract.
+
+### Selecting an exact session model
+
+`--primary-model` takes a selector. A native catalog entry alone cannot register it. Match the actual session to an existing selector for the same model, harness, provider, backend and access terms. If none exists, obtain project authority for that route and declare it once under `workflow.targets`. Never repoint a pinned alias to infer a newer version.
+
+For example, the local Codex catalog listed `persistent` for `gpt-6.3-astra` and omitted it for `gpt-6-astra` (As of 2026-12-13, Retrieved 2026-12-13). For an approved direct OpenAI subscription, merge this entry into `workflow.targets`. The example limits independent roles to two explicit efforts.
+
+```yaml
+gpt-6.3-astra:
+  harness: codex
+  model: gpt-6.3-astra
+  provider: openai
+  backend: direct
+  auth: subscription
+  efforts: [high, persistent]
+  usage_windows: []
+  terms: operator-configured subscription access
+  credential_env: []
+  backend_env: {}
+```
+
+To authorize inline planning and coding in `auto`, append the selector to `workflow.eligible_primary_models`. Declaration alone leaves an ineligible Codex primary delegated. Forced primary mode refuses it. Keep `primary_models` and existing role and adviser pins intact. With the native session set to the exact pair, pass `--primary-model gpt-6.3-astra` to direct preflight or external preparation. Verify the receipt’s selector, mode and independent roles. Inline effort stays null in the receipt. A separately pinned Codex role can request `persistent` only if its target declares it. Check availability and handling terms on the actual host.
 
 ## Human-editable configuration
 
@@ -84,7 +106,7 @@ The routing, workflow, timeout, run-budget, and research-budget schemas are stri
 - `set-models` updates only `role_models`;
 - `apply-preset` expands a named preset into both concrete harness sections;
 - `reset models` resets only model routing;
-- `preflight --receipt <path>` validates live external venues and writes a config-bound receipt;
+- `preflight [--primary-model <selector>] --receipt <path>` validates live external venues and writes a config-bound receipt;
 - `verify-preflight-receipt` revalidates that receipt against current routing.
 
 It uses round-trip YAML parsing, preserves comments, ordering, quoting, and data under `extensions`, and atomically replaces the file only after full validation. `roles` is its thin natural-language wrapper. Direct human edits are equally supported and take effect after `show models` validates them.
@@ -112,10 +134,10 @@ Existing bounded verdict-only and incomplete-stream recoveries retain their own 
 
 ## Mandatory live preflight (kickoff Step 0b)
 
-Before phase identification, decomposition, status mutation, log writes, or agent invocation, `kickoff` runs:
+Before phase identification, decomposition, status mutation, log writes or agent invocation, set `PRIMARY_SELECTOR` to the confirmed selector for this session and run the direct check below when using the direct route.
 
 ```bash
-./bin/kickoff-config preflight --receipt "$RUN_DIR/role-preflight.json"
+./bin/kickoff-config preflight --primary-model "${PRIMARY_SELECTOR:?}" --receipt "$RUN_DIR/role-preflight.json"
 ```
 
 The manager qualifies each unique readiness command once per preflight, grouped by resolved CLI, model, effort, access mode and actual probe tool arguments. The receipt lists every role that command covers. Codex roles sharing those arguments share the file-read challenge even when their later research authority differs; Claude roles with different allowed-tool arguments remain separate. This shares capability qualification only, never role authority, approval, dispatch registration or work. No failed result or prior-run receipt is reused to skip a required check. It writes unpredictable ASCII text to an isolated local file and requires the venue to read and return that exact text beside `KICKOFF_PREFLIGHT_OK`. The text is absent from the prompt; echoing a prompt sentinel is insufficient. The manager validates the response and computes the SHA-256 of the file bytes for the receipt, so read-only roles need no hashing tool or shell permission. The receipt binds the configuration digest, harness, resolved targets, and shared probe digest. All-native routing writes the same schema with no targets. For each target it also records the absolute executable the venue name resolved to and the version that executable reported. The watcher resolves the venue again in the environment it will launch in and refuses, before any span, launch claim or dispatch row, when the executable or its version differs from the receipt's. A machine can hold two installs of one CLI, and which is first on `PATH` can differ between the shell that ran preflight and the one that launches a role; a green preflight proves only the install it ran. The refusal is a prelaunch rejection: launch from the environment that ran preflight, or run preflight again. Production credential scrubs, model/effort and research flags, stdin closure, approval posture, and read-only/write-enabled access still apply.

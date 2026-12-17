@@ -38,6 +38,7 @@ which harness is orchestrating. This is a thin wrapper over the deterministic
   - `opus`, `fable` — `claude --model opus|fable`.
   - `astra` — `codex --model gpt-6-astra`.
   - `sol`, `luna` — `codex --model gpt-6.1-sol|gpt-6-luna`; `terra` — `codex --model gpt-5.6-terra`.
+  - For an approved [exact deployment](../../../policies/role-models.md#selecting-an-exact-session-model), use its declared selector. Only an explicitly configured Codex target listing `persistent` accepts that role effort. Set primary effort in the invoking session.
 - **Reasoning effort:** a separate optional field, validated against the selector-specific supported subset in [`policies/role-models.md`](../../../policies/role-models.md#human-editable-configuration). Native `default` rejects explicit effort; `ultra` is not enabled. Omission retains configured effort.
 
 Resolution for a role under harness `H`: `H`'s section, else the `default` section, else native. The shipped/reset workflow uses auto authority and cross-provider preference; the role-pin bundles below describe delegated mode. The authoritative matrix and cross-vendor selection are in [`policies/role-models.md`](../../../policies/role-models.md#authority-providers-and-graceful-fallback).

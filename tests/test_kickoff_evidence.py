@@ -9,6 +9,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -4154,3 +4155,94 @@ def test_a_run_refuses_to_start_on_a_tree_that_fails_the_catalog_check(
         and not captured
         and started
     ), "RUN STARTED OR CAPTURED EVIDENCE ON A TREE THAT FAILS ITS CATALOG CHECK: " + refusal
+
+
+def test_prune_removes_only_aged_accepted_runs_outside_keep_window(tmp_path: Path) -> None:
+    """Prune keeps active, failed, recent, and ancestor-referenced runs; removes aged accepted."""
+    repo = tmp_path / "repo"
+    runs_root = repo / ".kickoff" / "runs"
+    runs_root.mkdir(parents=True)
+
+    now = time.time()
+    old_ts = now - (30 * 86400)
+    recent_ts = now - (1 * 86400)
+
+    def make_run(
+        name: str,
+        *,
+        mtime: float,
+        closure: dict | None = None,
+    ) -> Path:
+        run_dir = runs_root / name
+        run_dir.mkdir()
+        (run_dir / "run.json").write_text(json.dumps({"repository_root": str(repo)}))
+        (run_dir / "artifact.bin").write_bytes(b"x" * 2048)
+        if closure is not None:
+            closure_file = run_dir / "closure.json"
+            closure_file.write_text(json.dumps(closure))
+            os.utime(closure_file, (mtime, mtime))
+        os.utime(run_dir, (mtime, mtime))
+        return run_dir
+
+    active = make_run("active-open", mtime=old_ts, closure=None)
+    failed = make_run("old-failed", mtime=old_ts, closure={"outcome": "failed"})
+    ancestor = make_run("old-ancestor", mtime=old_ts, closure={"outcome": "accepted"})
+    recent = make_run(
+        "recent-accepted",
+        mtime=recent_ts,
+        closure={
+            "outcome": "accepted",
+            "ancestor_acceptance": {
+                "parent": {"path": ".kickoff/runs/old-ancestor/closure.json", "sha256": "0" * 64}
+            },
+        },
+    )
+    prunable = make_run("old-accepted", mtime=old_ts, closure={"outcome": "accepted"})
+
+    dry = subprocess.run(
+        [
+            sys.executable,
+            str(ROOT / "bin" / "kickoff-evidence"),
+            "prune",
+            "--runs-root",
+            str(runs_root),
+            "--keep-recent",
+            "1",
+            "--max-age-days",
+            "7",
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert dry.returncode == 0, dry.stderr
+    dry_report = json.loads(dry.stdout)
+    assert dry_report["apply"] is False
+    assert dry_report["pruned"] == ["old-accepted"]
+    assert prunable.is_dir(), "DRY RUN DELETED A RUN DIRECTORY"
+
+    applied = subprocess.run(
+        [
+            sys.executable,
+            str(ROOT / "bin" / "kickoff-evidence"),
+            "prune",
+            "--runs-root",
+            str(runs_root),
+            "--keep-recent",
+            "1",
+            "--max-age-days",
+            "7",
+            "--apply",
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert applied.returncode == 0, applied.stderr
+    applied_report = json.loads(applied.stdout)
+    assert applied_report["apply"] is True
+    assert applied_report["pruned"] == ["old-accepted"]
+    assert applied_report["bytes_reclaimed"] >= 2048
+    assert not prunable.exists(), "AGED ACCEPTED RUN WAS NOT PRUNED"
+    for protected in (active, failed, ancestor, recent):
+        assert protected.is_dir(), f"PROTECTED RUN WAS REMOVED: {protected.name}"

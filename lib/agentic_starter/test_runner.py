@@ -6,16 +6,19 @@ tool cancels it; how long it took is a diagnostic, reported elsewhere.
 
 from __future__ import annotations
 
+import contextlib
 import locale
 import math
 import os
 import selectors
+import shutil
 import signal
 import subprocess
 import sys
+import tempfile
 import threading
 import time
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from pathlib import Path
 
 INCOMPLETE = 124
@@ -285,6 +288,91 @@ def pytest_arguments(arguments: Sequence[str]) -> list[str]:
 
 
 SCRIPT_SHEBANG = b"#!/usr/bin/env -S uv run --script"
+ISOLATED_UV_CACHE_MARKER = "AGENTIC_STARTER_UV_SCRIPT_CACHE_ISOLATED"
+TELEMETRY_DIR_ENV = "AGENTIC_STARTER_EXECUTION_TELEMETRY_DIR"
+
+
+def _default_uv_cache_dir(environment: Mapping[str, str]) -> Path:
+    explicit = environment.get("UV_CACHE_DIR")
+    if explicit:
+        return Path(explicit).expanduser()
+    xdg = environment.get("XDG_CACHE_HOME")
+    if xdg:
+        return Path(xdg).expanduser() / "uv"
+    return Path.home() / ".cache" / "uv"
+
+
+@contextlib.contextmanager
+def isolated_script_cache(
+    root: Path,
+    *,
+    base_cache: Path | None = None,
+    environment: dict[str, str] | None = None,
+) -> Iterator[Path]:
+    """Give a test run a disposable `environments-v2` while sharing immutable uv buckets.
+
+    `uv run --script <path>` caches one virtualenv per absolute script path under
+    `$UV_CACHE_DIR/environments-v2/` and never auto-prunes deleted paths. Tests that copy
+    scripts into throwaway directories would otherwise leak thousands of permanent
+    virtualenvs into the machine's shared uv cache. Symlinking the immutable buckets
+    (`archive-v0`, wheels, indices, interpreters) keeps runs offline and fast while
+    confining ephemeral `environments-v2` directories to a temporary overlay that is
+    removed on exit without touching the shared cache.
+    """
+    env = os.environ if environment is None else environment
+    source = base_cache if base_cache is not None else _default_uv_cache_dir(env)
+    runtime_root = root / ".kickoff" / "proof-runtime"
+    runtime_root.mkdir(parents=True, exist_ok=True)
+    overlay = Path(tempfile.mkdtemp(prefix="uv-script-cache-", dir=runtime_root))
+    previous_cache = env.get("UV_CACHE_DIR")
+    previous_marker = env.get(ISOLATED_UV_CACHE_MARKER)
+    try:
+        if source.is_dir():
+            for entry in source.iterdir():
+                if entry.name in (
+                    "environments-v2",
+                    ".lock",
+                    "CACHEDIR.TAG",
+                ) or entry.name.startswith(".tmp"):
+                    continue
+                try:
+                    (overlay / entry.name).symlink_to(entry)
+                except OSError:
+                    continue
+        (overlay / "environments-v2").mkdir(exist_ok=True)
+        env["UV_CACHE_DIR"] = str(overlay)
+        env[ISOLATED_UV_CACHE_MARKER] = "1"
+        yield overlay
+    finally:
+        if previous_cache is None:
+            env.pop("UV_CACHE_DIR", None)
+        else:
+            env["UV_CACHE_DIR"] = previous_cache
+        if previous_marker is None:
+            env.pop(ISOLATED_UV_CACHE_MARKER, None)
+        else:
+            env[ISOLATED_UV_CACHE_MARKER] = previous_marker
+        shutil.rmtree(overlay, ignore_errors=True)
+
+
+@contextlib.contextmanager
+def isolated_execution_telemetry(
+    root: Path, *, environment: dict[str, str] | None = None
+) -> Iterator[Path | None]:
+    """Confine test-run execution telemetry unless the caller already selected a spool."""
+    env = os.environ if environment is None else environment
+    if env.get(TELEMETRY_DIR_ENV):
+        yield None
+        return
+    runtime_root = root / ".kickoff" / "proof-runtime"
+    runtime_root.mkdir(parents=True, exist_ok=True)
+    spool = Path(tempfile.mkdtemp(prefix="telemetry-", dir=runtime_root))
+    env[TELEMETRY_DIR_ENV] = str(spool)
+    try:
+        yield spool
+    finally:
+        env.pop(TELEMETRY_DIR_ENV, None)
+        shutil.rmtree(spool, ignore_errors=True)
 
 
 def prepare_script_environments(
@@ -321,7 +409,8 @@ def prepare_script_environments(
             prepared.append(tool.name)
         else:
             print(
-                f"TEST NOTE: could not prepare {tool.name}: {built.stderr.strip()}", file=sys.stderr
+                f"TEST NOTE: could not prepare {tool.name}: {built.stderr.strip()}",
+                file=sys.stderr,
             )
     return prepared
 
@@ -330,8 +419,12 @@ def main() -> int:
     root = Path(__file__).resolve().parents[2]
     try:
         arguments = pytest_arguments(sys.argv[1:])
-        prepare_script_environments(root, arguments)
-        result = run_command([sys.executable, *arguments], cwd=root)
+        with contextlib.ExitStack() as stack:
+            if not os.environ.get(ISOLATED_UV_CACHE_MARKER):
+                stack.enter_context(isolated_script_cache(root))
+            stack.enter_context(isolated_execution_telemetry(root))
+            prepare_script_environments(root, arguments)
+            result = run_command([sys.executable, *arguments], cwd=root)
     except (OSError, ValueError) as exc:
         print(f"TEST INCOMPLETE: supervisor could not run: {exc}", file=sys.stderr)
         return INCOMPLETE

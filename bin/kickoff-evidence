@@ -18,6 +18,7 @@ import shlex
 import shutil
 import subprocess
 import sys
+import time
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -1550,7 +1551,9 @@ def validate_delegated_launch(
     ):
         raise EvidenceError("directed delegated registration differs from frozen target")
     direction = directed_review_for(
-        load_directed_reviews(run_dir), registration["operation"], registration["attempt"]
+        load_directed_reviews(run_dir),
+        registration["operation"],
+        registration["attempt"],
     )
     expected_posture = (
         direction.get("coder_posture", "workspace-write")
@@ -7009,7 +7012,152 @@ def build_parser() -> argparse.ArgumentParser:
     add_run_dir(timing)
     timing.add_argument("--format", choices=("markdown", "json"), default="markdown")
     timing.set_defaults(handler=command_timing_summary)
+
+    prune = subparsers.add_parser("prune")
+    prune.add_argument("--runs-root", type=Path)
+    prune.add_argument("--keep-recent", type=int, default=5)
+    prune.add_argument("--max-age-days", type=int, default=14)
+    prune.add_argument("--apply", action="store_true")
+    prune.set_defaults(handler=command_prune)
     return parser
+
+
+def _directory_bytes(directory: Path) -> int:
+    total = 0
+    for root_dir, _, filenames in os.walk(directory):
+        for filename in filenames:
+            try:
+                total += (Path(root_dir) / filename).lstat().st_size
+            except OSError:
+                continue
+    return total
+
+
+def command_prune(arguments: argparse.Namespace) -> int:
+    """Identify or prune aged accepted run directories under durable ignored storage.
+
+    Fail-closed: preserves unclosed/active runs, failed/parked runs, runs referenced as
+    ancestor acceptance by any kept run, the newest `--keep-recent` accepted runs, and any
+    run modified within `--max-age-days`. Dry-run by default; pass `--apply` to delete.
+    """
+    if arguments.keep_recent < 0:
+        raise EvidenceError("--keep-recent must be non-negative")
+    if arguments.max_age_days < 0:
+        raise EvidenceError("--max-age-days must be non-negative")
+    runs_root = (
+        arguments.runs_root.expanduser().resolve()
+        if arguments.runs_root is not None
+        else (REPO_ROOT / ".kickoff" / "runs").resolve()
+    )
+    if not runs_root.exists():
+        print(
+            json.dumps(
+                {
+                    "runs_root": str(runs_root),
+                    "apply": arguments.apply,
+                    "kept": [],
+                    "pruned": [],
+                    "bytes_reclaimed": 0,
+                },
+                sort_keys=True,
+            )
+        )
+        return 0
+    if not runs_root.is_dir():
+        raise EvidenceError(f"runs root is not a directory: {runs_root}")
+
+    now = time.time()
+    cutoff = now - (arguments.max_age_days * 86400)
+    entries: list[tuple[Path, float, dict[str, Any] | None]] = []
+    for child in sorted(runs_root.iterdir()):
+        if child.is_symlink() or not child.is_dir():
+            continue
+        resolved = child.resolve()
+        if resolved.parent != runs_root:
+            raise EvidenceError(f"run directory escapes runs root: {child}")
+        closure_path = resolved / "closure.json"
+        closure = None
+        if closure_path.is_file():
+            try:
+                candidate = load_json(closure_path)
+                if isinstance(candidate, dict):
+                    closure = candidate
+            except (EvidenceError, OSError):
+                closure = None
+        mtime = closure_path.stat().st_mtime if closure is not None else resolved.stat().st_mtime
+        entries.append((resolved, mtime, closure))
+
+    accepted = [
+        (path, mtime, closure)
+        for path, mtime, closure in entries
+        if closure is not None and closure.get("outcome") == "accepted"
+    ]
+    accepted.sort(key=lambda item: (item[1], item[0].name), reverse=True)
+
+    protected: set[Path] = {
+        path
+        for path, _, closure in entries
+        if closure is None or closure.get("outcome") != "accepted"
+    }
+    for index, (path, mtime, _) in enumerate(accepted):
+        if index < arguments.keep_recent or mtime > cutoff:
+            protected.add(path)
+
+    # Protect any run referenced in `ancestor_acceptance` by a kept run.
+    changed = True
+    by_path = {path: closure for path, _, closure in entries}
+    while changed:
+        changed = False
+        for path in list(protected):
+            closure = by_path.get(path)
+            if not isinstance(closure, dict):
+                continue
+            ancestors = closure.get("ancestor_acceptance")
+            if not isinstance(ancestors, dict):
+                continue
+            run_meta_path = path / "run.json"
+            repo_root = None
+            if run_meta_path.is_file():
+                try:
+                    raw_repo = load_json(run_meta_path).get("repository_root")
+                    if isinstance(raw_repo, str) and raw_repo:
+                        repo_root = Path(raw_repo).resolve()
+                except (EvidenceError, OSError):
+                    repo_root = None
+            for ref in ancestors.values():
+                if not isinstance(ref, dict) or not isinstance(ref.get("path"), str):
+                    continue
+                target = Path(ref["path"])
+                if not target.is_absolute() and repo_root is not None:
+                    target = (repo_root / target).resolve()
+                ancestor_run = target.parent.resolve()
+                if ancestor_run in by_path and ancestor_run not in protected:
+                    protected.add(ancestor_run)
+                    changed = True
+
+    kept = sorted(path.name for path, _, _ in entries if path in protected)
+    to_prune = sorted(path for path, _, _ in entries if path not in protected)
+    pruned_names: list[str] = []
+    bytes_reclaimed = 0
+    for path in to_prune:
+        bytes_reclaimed += _directory_bytes(path)
+        pruned_names.append(path.name)
+        if arguments.apply:
+            shutil.rmtree(path)
+
+    print(
+        json.dumps(
+            {
+                "runs_root": str(runs_root),
+                "apply": arguments.apply,
+                "kept": kept,
+                "pruned": pruned_names,
+                "bytes_reclaimed": bytes_reclaimed,
+            },
+            sort_keys=True,
+        )
+    )
+    return 0
 
 
 def main() -> int:

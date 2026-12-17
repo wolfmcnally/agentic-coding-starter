@@ -50,6 +50,7 @@ from agentic_starter.execution_telemetry import (  # noqa: E402
     gc_managed_runs,
     open_operator_park,
     phase_park_summary,
+    prune_stale_state_roots,
     reconcile_managed_runs,
     record_trace_interruption,
     recover_trace,
@@ -281,6 +282,10 @@ def build_parser() -> argparse.ArgumentParser:
     gc = commands.add_parser("gc")
     _add_repo(gc)
     gc.set_defaults(handler=cmd_gc)
+
+    prune = commands.add_parser("prune-stale-roots")
+    prune.add_argument("--apply", action="store_true")
+    prune.set_defaults(handler=cmd_prune_stale_roots)
     return parser
 
 
@@ -538,6 +543,11 @@ def cmd_reconcile(args: argparse.Namespace) -> int:
 
 def cmd_gc(args: argparse.Namespace) -> int:
     _json(gc_managed_runs(engine_root=_engine(args)))
+    return 0
+
+
+def cmd_prune_stale_roots(args: argparse.Namespace) -> int:
+    _json(prune_stale_state_roots(apply=args.apply))
     return 0
 
 

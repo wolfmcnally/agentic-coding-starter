@@ -15,6 +15,7 @@ import hashlib
 import json
 import os
 import re
+import shutil
 import signal
 import subprocess
 import tempfile
@@ -2552,6 +2553,109 @@ def gc_managed_runs(*, engine_root: Path | str, now: dt.datetime | None = None) 
             else:
                 kept += 1
     return {"removed": removed, "kept": kept}
+
+
+def _directory_bytes(directory: Path) -> int:
+    total = 0
+    for root_dir, _, filenames in os.walk(directory):
+        for filename in filenames:
+            try:
+                total += (Path(root_dir) / filename).lstat().st_size
+            except OSError:
+                continue
+    return total
+
+
+def _recorded_engine_roots(repo_dir: Path) -> list[Path] | None:
+    """Return every readable recorded `engine_root` inside one repo-key directory.
+
+    Returns None when any trace metadata file cannot be parsed or carries no usable
+    `engine_root`, so pruning fails closed and never deletes ambiguous state.
+    """
+    roots: list[Path] = []
+    saw_trace = False
+    for child in sorted(repo_dir.iterdir()):
+        if not child.is_dir() or child.name == "managed-runs":
+            continue
+        trace_file = child / "trace.json"
+        if not trace_file.is_file():
+            return None
+        saw_trace = True
+        try:
+            payload = _read_json(trace_file)
+        except (TelemetryError, OSError):
+            return None
+        raw_root = payload.get("engine_root")
+        if not isinstance(raw_root, str) or not raw_root:
+            return None
+        roots.append(Path(raw_root))
+    managed_dir = repo_dir / "managed-runs"
+    if managed_dir.is_dir():
+        for record_file in sorted(managed_dir.glob("*.json")):
+            try:
+                payload = _read_json(record_file)
+            except (TelemetryError, OSError):
+                return None
+            raw_root = payload.get("engine_root")
+            if isinstance(raw_root, str) and raw_root:
+                saw_trace = True
+                roots.append(Path(raw_root))
+            else:
+                return None
+    if not saw_trace or not roots:
+        return None
+    return roots
+
+
+def prune_stale_state_roots(
+    *, state_root: Path | None = None, apply: bool = False
+) -> dict[str, Any]:
+    """Identify or remove repo-key directories whose recorded `engine_root` no longer exists.
+
+    Fail-closed: only directories whose readable traces all point to nonexistent engine
+    roots are eligible. Live repositories and ambiguous or unreadable directories are kept.
+    """
+    root = (state_root or telemetry_state_root()).resolve()
+    if not root.exists():
+        return {
+            "state_root": str(root),
+            "apply": apply,
+            "stale_roots": [],
+            "removed": 0,
+            "kept": 0,
+            "bytes_reclaimed": 0,
+        }
+    stale_roots: list[dict[str, Any]] = []
+    removed = 0
+    kept = 0
+    bytes_reclaimed = 0
+    for entry in sorted(root.iterdir()):
+        if entry.is_symlink() or not entry.is_dir():
+            continue
+        recorded = _recorded_engine_roots(entry)
+        if recorded is None or any(path.exists() for path in recorded):
+            kept += 1
+            continue
+        size = _directory_bytes(entry)
+        stale_roots.append(
+            {
+                "repo_key": entry.name,
+                "engine_roots": sorted({str(path) for path in recorded}),
+                "bytes": size,
+            }
+        )
+        bytes_reclaimed += size
+        if apply:
+            shutil.rmtree(entry)
+            removed += 1
+    return {
+        "state_root": str(root),
+        "apply": apply,
+        "stale_roots": stale_roots,
+        "removed": removed,
+        "kept": kept,
+        "bytes_reclaimed": bytes_reclaimed,
+    }
 
 
 def reconcile_managed_runs(engine_root: Path | str) -> list[dict[str, Any]]:

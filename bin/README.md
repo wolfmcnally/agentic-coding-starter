@@ -290,7 +290,7 @@ PEP 723 `ruamel.yaml`. Governed by
 ./bin/kickoff-config reset models
 ```
 
-Presets replace all concrete harness role pins while preserving the base layer, comments and other sections; omitted review mode is same-harness. Quality/same-harness is the shipped/reset default. The [role policy](../policies/role-models.md#authority-providers-and-graceful-fallback) owns the matrix. These editing operations make no model call, so an unavailable model can be replaced before retrying fail-closed preflight.
+Presets replace all concrete harness role pins while preserving the base layer, comments and other sections; omitted review mode is same-harness. Shipped defaults use auto mode and cross-provider advice. The [role policy](../policies/role-models.md#authority-providers-and-graceful-fallback) owns the matrix. These editing operations make no model call, so an unavailable model can be replaced before retrying fail-closed preflight.
 
 Watcher diagnostics distinguish requested `model`/`effort` from optional `harness_version`, `observed_model`, `observed_effort`, and `observation_errors`. Missing observations render as `unreported`; provider aliases and auxiliary usage maps are not evidence of a changed request. See [reporting semantics](../policies/role-models.md#end-block-reporting).
 
@@ -303,14 +303,14 @@ Watcher diagnostics distinguish requested `model`/`effort` from optional `harnes
 ```
 
 ```bash
-./bin/kickoff-config preflight --receipt "$RUN_DIR/role-preflight.json"
+./bin/kickoff-config preflight --primary-model "${PRIMARY_SELECTOR:?}" --receipt "$RUN_DIR/role-preflight.json"
 ```
 
 ```bash
 ./bin/kickoff-config verify-preflight-receipt --receipt "$RUN_DIR/role-preflight.json"
 ```
 
-An authorized optional host can instead use `prepare-external-preflight --directory <path> --coordinator <JSON-address> --launcher <label> --scope <task>`, then `collect-external-preflight --directory <path> --observations <file> --receipt <path>` with actual correlated native observations. Follow [externally launched preflight](../policies/role-models.md#opt-in-externally-launched-preflight) for supported observations, the one-time hidden-file challenge, coder proof and scoped posture evidence. The normal direct route remains independent of any integration; init uses the same verifier with its additional `--for-init` checkout check.
+Set `PRIMARY_SELECTOR` to the [confirmed session selector](../policies/role-models.md#selecting-an-exact-session-model) before preflight. An authorized optional host can instead use `prepare-external-preflight --primary-model "${PRIMARY_SELECTOR:?}" --directory <path> --coordinator <JSON-address> --launcher <label> --scope <task>`, then `collect-external-preflight --directory <path> --observations <file> --receipt <path>` with actual correlated native observations. Follow [externally launched preflight](../policies/role-models.md#opt-in-externally-launched-preflight) for supported observations, the one-time hidden-file challenge, coder proof and scoped posture evidence. The normal direct route remains independent of any integration; init uses the same verifier with its additional `--for-init` checkout check.
 
 ```bash
 ./bin/kickoff-config render-command --role reviewer --venue codex --model sol --effort high --prompt-file /absolute/run/reviewer.prompt --required-output-file /absolute/run/reviewer.result
@@ -381,6 +381,8 @@ log block once; parked and failed closes require a validated failure signature.
 
 `run-gate` prints the immutable execution hash with diagnostics explicitly unreviewed. Inspect the complete command output, then use `review-gate --gate <hash> --warning-count <observed-count> --summary <assessment>` with the same run directory. Diagnostic observations live in `gate-reviews.jsonl`; corrections require the prior review hash through `--supersedes` and do not create new execution rows. Acceptance refuses any managed execution without a valid diagnostic review. Imported nonfinal evidence continues to carry an already observed count through `record-gate`.
 
+`prune [--runs-root <dir>] [--keep-recent <N>] [--max-age-days <D>] [--apply]` identifies or removes aged accepted run directories under `.kickoff/runs` (dry-run by default), failing closed to preserve active/unclosed runs, failed/parked runs, runs referenced in `ancestor_acceptance` by any kept run, the newest `--keep-recent` accepted runs (default 5), and runs modified within `--max-age-days` (default 14).
+
 ```bash
 ./bin/kickoff-evidence --help
 ```
@@ -405,6 +407,8 @@ fails close. The handoff is the only input to the committed HTML report.
 ```bash
 ./bin/execution-telemetry --help
 ```
+
+`prune-stale-roots [--apply]` scans the execution-telemetry state root (dry-run by default) and removes only repo-key directories whose readable traces all point to nonexistent `engine_root` paths, preserving live repositories and unreadable/ambiguous directories.
 
 Governed by
 [`policies/execution-telemetry.md`](../policies/execution-telemetry.md);

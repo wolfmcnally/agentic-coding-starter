@@ -1919,3 +1919,50 @@ def test_fixture_repositories_never_sign_whatever_the_machine_configures(
         and supplied["GIT_CONFIG_KEY_0"] == "core.pager"
         and supplied["GIT_CONFIG_COUNT"] == "3"
     ), f"FIXTURE REPOSITORY SIGNED: {committed.stderr} {tagged.stderr} {supplied}"
+
+
+def test_fixture_isolation_keeps_script_envs_and_telemetry_out_of_shared_state(
+    tmp_path: Path,
+) -> None:
+    """Admission: throwaway test runs leaked thousands of script envs and dead telemetry roots.
+
+    The script-cache overlay symlinks shared immutable cache buckets while writing
+    ephemeral `environments-v2` entries only into a disposable directory that vanishes on
+    exit without touching shared cache bytes. Telemetry isolation confines unset spools
+    and honors caller-supplied overrides.
+    """
+    import agentic_starter.test_runner as runner
+    import conftest
+
+    shared = tmp_path / "shared-uv"
+    (shared / "archive-v0").mkdir(parents=True)
+    preserved = shared / "archive-v0" / "wheel.whl"
+    preserved.write_text("shared-bytes")
+    (shared / "environments-v2").mkdir(parents=True)
+    shared_env = shared / "environments-v2" / "existing-env"
+    shared_env.mkdir()
+
+    env: dict[str, str] = {"UV_CACHE_DIR": str(shared)}
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    with runner.isolated_script_cache(repo, environment=env) as overlay:
+        assert env["UV_CACHE_DIR"] == str(overlay)
+        assert (overlay / "archive-v0").is_symlink()
+        assert (overlay / "archive-v0" / "wheel.whl").read_text() == "shared-bytes"
+        ephemeral = overlay / "environments-v2" / "fixture-script-1234"
+        ephemeral.mkdir()
+        (ephemeral / "marker").write_text("temp")
+        assert not (shared / "environments-v2" / "fixture-script-1234").exists()
+
+    assert not overlay.exists(), "ISOLATED SCRIPT CACHE OVERLAY WAS NOT REMOVED"
+    assert env["UV_CACHE_DIR"] == str(shared)
+    assert preserved.read_text() == "shared-bytes"
+    assert shared_env.is_dir()
+
+    unset_env: dict[str, str] = {}
+    spool = conftest.isolate_fixture_execution_telemetry(unset_env, tmp_path / "runtime")
+    assert spool is not None and spool.is_dir()
+    assert unset_env[conftest.TELEMETRY_DIR_ENV] == str(spool)
+    preset = {conftest.TELEMETRY_DIR_ENV: str(tmp_path / "explicit")}
+    assert conftest.isolate_fixture_execution_telemetry(preset, tmp_path / "runtime") is None
+    assert preset[conftest.TELEMETRY_DIR_ENV] == str(tmp_path / "explicit")

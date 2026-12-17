@@ -189,6 +189,25 @@ def test_show_validates_seed_config(tmp_path: Path) -> None:
     assert "Delegated resolution for this harness" in result.stdout
 
 
+def test_show_validates_config_from_any_invoking_harness(tmp_path: Path) -> None:
+    """Checks and config inspection have no blessed harness; preflight still enforces kickoff."""
+    config = seeded_config(tmp_path)
+    agy = {"ANTIGRAVITY_AGENT": "1"}
+    shown = run_manager(config, "show", extra_env=agy)
+    assert shown.returncode == 0, f"SHOW REFUSED UNBLESSED HARNESS: {shown.stderr}"
+    workflow_only = run_manager(config, "show", "workflow", extra_env=agy)
+    assert workflow_only.returncode == 0, workflow_only.stderr
+    payload = json.loads(workflow_only.stdout)
+    assert payload["invoking_harness"] == "agy"
+    assert payload["permitted_for_kickoff"] is False
+    assert payload["allowed_harnesses"] == ["claude", "codex"]
+    assert set(payload["workflows"]) == {"claude", "codex"}
+    preflight = run_manager(
+        config, "preflight", "--receipt", str(tmp_path / "r.json"), extra_env=agy
+    )
+    assert preflight.returncode != 0 and "not permitted" in preflight.stderr
+
+
 def test_scoped_edit_preserves_extensions_comments_and_timeouts(tmp_path: Path) -> None:
     config = seeded_config(tmp_path)
     original = config.read_text().replace(
@@ -295,6 +314,42 @@ def test_invalid_edit_is_atomic(tmp_path: Path) -> None:
         result = run_manager(config, *arguments)
         assert result.returncode == 2
         assert config.read_bytes() == before
+
+
+def test_declared_codex_effort_survives_role_edit_and_dispatch(tmp_path: Path) -> None:
+    from agentic_starter import workflow
+
+    config = seeded_config(tmp_path)
+    document = yaml.safe_load(config.read_text())
+    settings = document["workflow"]
+    model = "gpt-6.3-astra"
+    target = workflow.target("astra", settings)
+    del target["selector"]
+    settings["targets"][model] = {**target, "model": model, "efforts": ["high", "persistent"]}
+    config.write_text(yaml.safe_dump(document))
+
+    edit = run_manager(
+        config, "set-models", "codex", f"reviewer.model={model}", "reviewer.effort=persistent"
+    )
+    assert edit.returncode == 0, ("DECLARED EFFORT EDIT REFUSED", edit.stderr)
+    saved = config.read_bytes()
+    pin = yaml.safe_load(saved)["role_models"]["codex"]["reviewer"]
+    for resume in ((), ("--resume-session", "existing-session")):
+        args = routing_arguments(tmp_path, venue="codex", **pin, extra=resume)
+        result = run_manager(config, "render-command", "--json", *args)
+        command = json.loads(result.stdout) if result.returncode == 0 else []
+        assert (
+            "--model" in command
+            and command[command.index("--model") + 1] == model
+            and 'model_reasoning_effort="persistent"' in command
+        ), ("EXACT ROLE PIN LOST", resume, result.stderr)
+
+    refused = run_manager(config, "set-models", "codex", "reviewer.model=astra")
+    assert (
+        refused.returncode == 2
+        and "unknown reasoning effort 'persistent' for 'astra'" in refused.stderr
+        and config.read_bytes() == saved
+    ), "CUSTOM EFFORT LEAKED TO BUILTIN"
 
 
 def test_watch_extracts_fresh_claude_result_and_telemetry(tmp_path: Path) -> None:
