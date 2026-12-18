@@ -28,12 +28,14 @@ import yaml
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from agentic_starter import verification  # noqa: E402
 from agentic_starter.execution_telemetry import (  # noqa: E402
     TelemetryError,
     require_persistent_directory,
     retain_evidence,
     verify_retained_evidence,
 )
+from agentic_starter.input_io import parse_object  # noqa: E402
 from agentic_starter.test_runner import run_command  # noqa: E402
 
 SCHEMA = "agentic.proof_estate.v5"
@@ -219,14 +221,28 @@ def collect_hooks(root: Path) -> list[Proof]:
     return proofs
 
 
-def collect_commands(root: Path) -> list[Proof]:
+def native_required(manifest: dict[str, Any]) -> bool:
+    return any(
+        family.get("kind") == "command"
+        and any(selector.split()[:1] == ["native"] for selector in family["selectors"])
+        for family in manifest.get("families", [])
+    )
+
+
+def verification_identity(root: Path) -> dict[str, Any]:
+    manifest = load_yaml(root / "tests/proof-estate.yaml")
+    return verification.probe(root, verification.resolve(root, manifest))
+
+
+def collect_commands(root: Path, manifest: dict[str, Any] | None = None) -> list[Proof]:
     """Proofs run by a deliverable's own test runner, one per declared ``bin/test`` argument list.
 
     pytest cannot collect a Swift, Rust or Node suite, so these are declared rather than
     discovered: each selector of a ``command`` family is the argument string that the
     repository's ``bin/test`` routes to that runner.
     """
-    manifest = load_yaml(root / "tests/proof-estate.yaml")
+    if manifest is None:
+        manifest = load_yaml(root / "tests/proof-estate.yaml")
     proofs: list[Proof] = []
     for family in manifest.get("families") or []:
         if not isinstance(family, dict) or family.get("kind") != "command":
@@ -244,12 +260,12 @@ def collect_commands(root: Path) -> list[Proof]:
     return proofs
 
 
-def inventory(root: Path) -> dict[str, Any]:
+def inventory(root: Path, manifest: dict[str, Any] | None = None) -> dict[str, Any]:
     proofs = (
         collect_pytest(root)
         + collect_check_gates(root)
         + collect_hooks(root)
-        + collect_commands(root)
+        + collect_commands(root, manifest)
     )
     proof_ids = [proof.proof_id for proof in proofs]
     if len(proof_ids) != len(set(proof_ids)):
@@ -275,9 +291,19 @@ def inventory(root: Path) -> dict[str, Any]:
     return payload
 
 
+class EstateLoader(yaml.SafeLoader):
+    """Do not silently drop a selector or claim when a mapping repeats a key."""
+
+    def construct_mapping(self, node: Any, deep: bool = False) -> dict[str, Any]:
+        result = super().construct_mapping(node, deep=deep)
+        if len(result) != len(node.value):
+            raise GovernanceError(f"duplicate estate key near line {node.start_mark.line + 1}")
+        return result
+
+
 def load_yaml(path: Path) -> dict[str, Any]:
     try:
-        payload = yaml.safe_load(path.read_text())
+        payload = yaml.load(path.read_text(), Loader=EstateLoader)
     except (OSError, yaml.YAMLError) as exc:
         raise GovernanceError(f"cannot read {path}: {exc}") from exc
     if not isinstance(payload, dict):
@@ -305,11 +331,9 @@ def load_ledger(path: Path) -> list[dict[str, Any]]:
         if not line.strip():
             continue
         try:
-            row = json.loads(line)
-        except json.JSONDecodeError as exc:
+            row = parse_object(line)
+        except ValueError as exc:
             raise GovernanceError(f"{path}:{line_number}: invalid JSON: {exc}") from exc
-        if not isinstance(row, dict):
-            raise GovernanceError(f"{path}:{line_number}: row must be an object")
         rows.append(row)
     return rows
 
@@ -517,6 +541,7 @@ def validate(
     *,
     proposed_manifest: dict[str, Any] | None = None,
     proposed_ledger: list[dict[str, Any]] | None = None,
+    author_from: int | None = None,
 ) -> dict[str, Any]:
     _refuse_pending_witness(root)
     captures = root / ".kickoff/witness/captures"
@@ -544,7 +569,19 @@ def validate(
     if duplicates:
         errors.append(f"duplicate family ids: {', '.join(str(item) for item in duplicates)}")
 
-    current = inventory(root)
+    if errors:
+        raise GovernanceError("validation failed:\n- " + "\n- ".join(errors))
+    runner = root / verification.RUNNER
+    if native_required(manifest) and (not runner.is_file() or not os.access(runner, os.X_OK)):
+        errors.append("required bin/test-native is missing or not executable")
+    try:
+        claims = verification.resolve(root, manifest)
+        verification.probe(root, claims)
+    except verification.Incomplete as exc:
+        raise GovernanceIncomplete(str(exc)) from exc
+    except (OSError, ValueError, TypeError, KeyError) as exc:
+        raise GovernanceError(f"verification declaration: {exc}") from exc
+    current = inventory(root, manifest) if proposed_manifest is not None else inventory(root)
     proofs = [
         Proof(
             proof_id=row["id"],
@@ -557,13 +594,13 @@ def validate(
     ]
     claimed_by: dict[str, list[str]] = {}
     for proof in proofs:
-        claims = [family["id"] for family in families if _family_claims(family, proof)]
-        claimed_by[proof.proof_id] = claims
-        if not claims:
+        owners = [family["id"] for family in families if _family_claims(family, proof)]
+        claimed_by[proof.proof_id] = owners
+        if not owners:
             errors.append(f"undeclared executable proof: {proof.proof_id}")
-        elif len(claims) > 1:
+        elif len(owners) > 1:
             errors.append(
-                f"multiply declared executable proof: {proof.proof_id}: {', '.join(claims)}"
+                f"multiply declared executable proof: {proof.proof_id}: {', '.join(owners)}"
             )
     for family in families:
         if not any(family["id"] in claims for claims in claimed_by.values()):
@@ -635,6 +672,7 @@ def validate(
         "proof_retirement",
         "proof_repair",
         "proof_modification",
+        "proof_reassessment",
     }
     unknown_record_types = sorted(
         {
@@ -663,7 +701,7 @@ def validate(
     if not current_ids - baseline_ids <= set(admission_ids):
         errors.append("audit ledger does not admit every active post-baseline proof")
     for row in disposition_rows:
-        if set(row) != DISPOSITION_FIELDS:
+        if _decision_fields(row) != DISPOSITION_FIELDS:
             errors.append(f"wrong disposition fields for {row.get('proof_id')}")
             continue
         if row.get("disposition") not in SELF_BOUND_DISPOSITIONS | {"delete", "consolidate"}:
@@ -695,6 +733,26 @@ def validate(
     seen_retirement_targets: set[str] = set()
     for row in ledger:
         record_type = row.get("record_type")
+        if record_type == "proof_reassessment":
+            proof_id = row.get("proof_id")
+            if (
+                _decision_fields(row) != DISPOSITION_FIELDS
+                or row.get("baseline_inventory_sha256") != baseline.get("inventory_sha256")
+                or row.get("disposition") not in {"consolidate", "delete"}
+                or not all(
+                    isinstance(row.get(key), str) and row[key].strip() for key in ADMIT_EVIDENCE
+                )
+                or (
+                    row.get("disposition") == "delete"
+                    and (
+                        row.get("replacement") is not None
+                        or not isinstance(row.get("authority"), str)
+                        or not row["authority"].strip()
+                    )
+                )
+            ):
+                errors.append(f"invalid reassessment for {proof_id}")
+            continue
         if record_type == "proof_disposition":
             proof_id = row.get("proof_id")
             if proof_id not in active:
@@ -704,7 +762,7 @@ def validate(
             continue
         if record_type == "proof_retirement":
             proof_id = row.get("proof_id")
-            if set(row) != RETIREMENT_FIELDS:
+            if _decision_fields(row) != RETIREMENT_FIELDS:
                 errors.append(f"wrong retirement fields for {proof_id}")
                 continue
             if proof_id in seen_retirement_targets:
@@ -742,7 +800,7 @@ def validate(
             expected_fields = REPAIR_FIELDS | (
                 {"witness_receipts"} if record_type == "proof_modification" else set()
             )
-            if set(row) != expected_fields:
+            if _decision_fields(row) != expected_fields:
                 errors.append(f"wrong repair fields for {proof_id}")
                 continue
             if proof_id not in active:
@@ -764,14 +822,14 @@ def validate(
             continue
         if record_type != "proof_admission":
             continue
-        if set(row) != ADMISSION_FIELDS:
+        if _decision_fields(row) != ADMISSION_FIELDS:
             errors.append(f"wrong admission fields for {row.get('proof_id')}")
             continue
         proof_id = row.get("proof_id")
         if row.get("disposition") != "retain" or row.get("replacement") != proof_id:
             errors.append(f"post-baseline admission must retain and self-bind: {proof_id}")
-        if proof_id in active:
-            errors.append(f"admission proof is already active: {proof_id}")
+        if proof_id in active or proof_id in baseline_ids or proof_id in seen_retirement_targets:
+            errors.append(f"admission proof is already active or retired: {proof_id}")
         active.add(str(proof_id))
         for field in (
             "contract",
@@ -834,9 +892,52 @@ def validate(
             else:
                 used_modification_receipts.add((proof_id, number))
 
+    # Multi-obligation selectors can change one promise without replanting the others.
+    bound: dict[str, dict[str, str]] = {}
+    for row in ledger:
+        if row.get("record_type") not in {"proof_admission", "proof_modification"}:
+            continue
+        proof_id = row["proof_id"]
+        if "verification" not in row and proof_id not in bound:
+            continue
+        revisions = row.get("verification")
+        references = row.get("witness_receipts", range(1, len(receipts) + 1))
+        if (
+            not isinstance(revisions, dict)
+            or not revisions
+            or not isinstance(references, (list, range))
+        ):
+            errors.append(f"{proof_id}: malformed verification binding")
+            continue
+        observed = [
+            receipt.get("verification")
+            for number, receipt in enumerate(receipts, 1)
+            if number in references and receipt.get("proof_ids") == [proof_id]
+        ]
+        for name, revision in revisions.items():
+            if bound.get(proof_id, {}).get(name) != revision and (
+                not _is_sha256(revision) or {"id": name, "revision": revision} not in observed
+            ):
+                errors.append(f"{name} has no witness receipt for current claim: {proof_id}")
+        bound[proof_id] = revisions
+    groups = verification.by_proof(claims)
+    for proof_id in sorted((bound.keys() & active) | groups.keys()):
+        if bound.get(proof_id) != verification.revisions(groups.get(proof_id, {})):
+            errors.append(
+                f"{proof_id}: changed or removed claims need witnessed modification or retirement"
+            )
+
+    by_id = {family["id"]: family for family in families}
+    live = {proof: by_id[ids[0]] for proof, ids in claimed_by.items() if len(ids) == 1}
+    try:
+        coverage = verification.coverage(ledger, live, claims, errors, author_from)
+    except (KeyError, ValueError, TypeError, AttributeError) as exc:
+        errors.append(f"malformed coverage history: {exc}")
     if errors:
         raise GovernanceError("validation failed:\n- " + "\n- ".join(errors))
     return {
+        **({"verification": verification.profile_report(claims, coverage)} if claims else {}),
+        **({"coverage": coverage} if coverage else {}),
         "schema": SCHEMA,
         "state": "valid",
         "families": current["counts"]["families"],
@@ -935,8 +1036,19 @@ def selected_families(
     if not isinstance(families, list) or not families:
         raise GovernanceError("manifest families must be a nonempty list")
     vital = [family for family in families if family.get("tier") == "vital"]
+    try:
+        claims = verification.resolve(root, manifest)
+    except (OSError, ValueError, TypeError, KeyError) as exc:
+        return families, f"unresolved-verification:{exc}"
     if mode == "vital":
         return vital, None
+    if claims:
+        inputs: dict[str, set[str]] = {}
+        for item in claims.values():
+            inputs.setdefault(item["family"], set()).update(verification.input_paths(item))
+        for family in families:
+            if family["id"] in inputs:
+                family["covers"] = sorted(set(family["covers"]) | inputs[family["id"]])
     if mode == "reuse":
         changed, detail = reuse_changes(root)
         if changed is None:
@@ -967,6 +1079,8 @@ def selected_families(
     )
     if not changed:
         return vital, None
+    if claims and set(changed) & REUSE_ENGINE_PATHS:
+        return families, "verification-selection-inputs-changed"
     return _families_for_changes(root, families, changed, vital)
 
 
@@ -989,7 +1103,8 @@ def _families_for_changes(
         matches = [
             family
             for family in families
-            if any(fnmatch.fnmatchcase(path, pattern) for pattern in family.get("covers", []))
+            if path in family.get("covers", [])
+            or any(fnmatch.fnmatchcase(path, pattern) for pattern in family.get("covers", []))
             or any(fnmatch.fnmatchcase(path, pattern) for pattern in family.get("source_paths", []))
         ]
         if not matches:
@@ -1041,9 +1156,15 @@ REUSE_ENGINE_PATHS = frozenset(
         "tests/conftest.py",
         "candidate-partition.yaml",
         "bin/test",
+        "bin/test-native",
+        "bin/_python-toolchain",
+        "bin/check-receipt",
         "bin/test-governance",
         "bin/kickoff-tree-id",
         "lib/agentic_starter/test_governance.py",
+        "lib/agentic_starter/native_suite.py",
+        "lib/agentic_starter/verification.py",
+        "lib/agentic_starter/input_io.py",
         "lib/agentic_starter/test_runner.py",
         "lib/agentic_starter/candidate_boundaries.py",
     }
@@ -1133,8 +1254,11 @@ def reuse_finish(root: Path, exit_code: int) -> str:
         pending_path.unlink(missing_ok=True)
     record = root / REUSE_RECORD
     if exit_code == 0:
-        if _tree_state(root)["candidate_id"] != pending.get("candidate_id"):
-            return "TEST REUSE NOT RECORDED: the tree changed during the run"
+        current = _tree_state(root)
+        if any(
+            current[key] != pending.get(key) for key in ("candidate_id", "environment_fingerprint")
+        ):
+            return "TEST REUSE NOT RECORDED: the tree changed during the run or runtime drifted"
         _write_json(
             record,
             {key: pending[key] for key in ("candidate_id", "environment_fingerprint", "entries")}
@@ -1180,10 +1304,30 @@ def _is_sha256(value: Any) -> bool:
     return isinstance(value, str) and re.fullmatch(r"[0-9a-f]{64}", value) is not None
 
 
+def _decision_fields(row: dict[str, Any]) -> set[str]:
+    fields = set(row)
+    if row.get("disposition") == "consolidate":
+        fields -= {"coverage", "supports"}
+    if row.get("record_type") == "proof_reassessment" and row.get("disposition") == "delete":
+        fields.discard("authority")
+    if row.get("record_type") in {"proof_admission", "proof_modification"}:
+        fields.discard("verification")
+    return fields
+
+
 def _receipt_errors(row: dict[str, Any], number: int, ledger_ids: set[Any]) -> list[str]:
     label = f"witness receipt {number}"
-    if set(row) != WITNESS_FIELDS:
+    if set(row) - {"verification"} != WITNESS_FIELDS:
         return [f"{label} has wrong fields"]
+    if "verification" in row:
+        evidence = row["verification"]
+        if (
+            not isinstance(evidence, dict)
+            or set(evidence) != {"id", "revision"}
+            or not isinstance(evidence["id"], str)
+            or not _is_sha256(evidence["revision"])
+        ):
+            return [f"{label} has invalid verification evidence"]
     errors: list[str] = []
     if row["record_type"] != "red_witness":
         errors.append(f"{label} has the wrong record type")
@@ -1399,6 +1543,42 @@ def witness_failure_lines(manifest: dict[str, Any]) -> re.Pattern[str] | None:
         raise GovernanceError(f"witness_failure_lines is not a valid regular expression: {exc}")
 
 
+def _verification_witness(
+    root: Path, manifest: dict[str, Any], request: dict[str, Any], output: str, status: int
+) -> dict[str, str] | None:
+    grouped = verification.by_proof(verification.resolve(root, manifest))
+    targets = set(request["proof_ids"]) & grouped.keys()
+    if not targets:
+        return None
+    proof = next(iter(targets))
+    selector = proof.removeprefix("command:")
+    if request["proof_ids"] != [proof] or shlex.split(request["command"]) != [
+        "./bin/test",
+        *selector.split(),
+    ]:
+        raise GovernanceError("verification witness requires its exact focused ./bin/test selector")
+    receipts = re.findall(r"^VERIFICATION RECEIPT ([a-f0-9]{64})$", output, re.MULTILINE)
+    if len(receipts) != 1:
+        raise GovernanceError("NOT WITNESSED: missing or ambiguous verification receipt")
+    data = verify_retained_evidence(root / ".kickoff/verification", receipts[0])
+    report = json.loads(data)
+    failed = [row for row in report["results"] if row["outcome"] in {"counterexample", "rejected"}]
+    if len(failed) != 1 or report["exit"] != status:
+        raise GovernanceError("NOT WITNESSED: expected exactly one rejected obligation")
+    row = failed[0]
+    name = row["id"]
+    claim = grouped[proof].get(name)
+    if (
+        not claim
+        or report["claims"] != grouped[proof]
+        or claim["statement"]["obligation"] != row["obligation"]
+        or request["expect"] not in row["detail"]
+        or not {entry["path"] for entry in request["paths"]} <= set(claim["sources"])
+    ):
+        raise GovernanceError("NOT WITNESSED: unrelated obligation, diagnostic or source")
+    return {"id": name, "revision": verification.digest(verification.promise(claim))}
+
+
 def witness_finish(root: Path) -> dict[str, Any]:
     """Require the planted defect to fail the command as named, restore, and record a receipt."""
     request = _load_pending(root)
@@ -1447,8 +1627,13 @@ def witness_finish(root: Path) -> dict[str, Any]:
             "NOT WITNESSED: the command failed, but not with the expected text; "
             "nothing was recorded\n" + output.strip()
         )
-    if failure_lines is not None and not any(
-        request["expect"] in line for line in output.splitlines() if failure_lines.search(line)
+    checked = _verification_witness(root, manifest, request, output, status)
+    if (
+        checked is None
+        and failure_lines is not None
+        and not any(
+            request["expect"] in line for line in output.splitlines() if failure_lines.search(line)
+        )
     ):
         raise GovernanceError(
             "NOT WITNESSED: the expected text appears only outside the declared failure lines, "
@@ -1456,6 +1641,7 @@ def witness_finish(root: Path) -> dict[str, Any]:
         )
     row = {
         "record_type": "red_witness",
+        **({"verification": checked} if checked else {}),
         "proof_ids": request["proof_ids"],
         "defect": f"Completed failure exit {status}: {request['defect']}",
         "command": request["command"],
@@ -1524,7 +1710,7 @@ def admit(root: Path, source: Path) -> dict[str, Any]:
     A catch-up that drops proofs while others arrive cannot record either half alone: the
     arrivals are unadmitted while the retirements are checked, and the retired proofs are
     unaccounted for while the arrivals are. So the same input may carry `retirements`,
-    authoring records with action `retire` or `disposition`, and `families`, replacement
+    authoring records with action `retire`, `disposition` or `reassess`, and `families`, replacement
     family definitions. They are checked and published with the admissions as one change.
     """
     from agentic_starter.input_io import read_object
@@ -1534,19 +1720,20 @@ def admit(root: Path, source: Path) -> dict[str, Any]:
     retirements = request.get("retirements", [])
     families = request.get("families", [])
     if (
-        not {"proofs"} <= set(request) <= {"proofs", "retirements", "families"}
+        not {"proofs"} <= set(request) <= {"proofs", "retirements", "families", "remove_families"}
         or not isinstance(proofs, list)
         or not proofs
         or not isinstance(retirements, list)
         or not isinstance(families, list)
         or any(
-            not isinstance(row, dict) or row.get("action") not in {"retire", "disposition"}
+            not isinstance(row, dict)
+            or row.get("action") not in {"retire", "disposition", "reassess"}
             for row in retirements
         )
     ):
         raise GovernanceError(
             "admit input requires a nonempty proofs array; optional retirements carry only "
-            "retire or disposition records, and optional families are family definitions"
+            "retire or disposition records or reassessments. Supply full family definitions."
         )
     plants = recorded_plants(root)
     resolved = []
@@ -1571,10 +1758,22 @@ def admit(root: Path, source: Path) -> dict[str, Any]:
         resolved.append(item)
     manifest = load_yaml(root / "tests/proof-estate.yaml")
     witness_ledger = root / str(manifest["witness_ledger"])
+    for family in families:
+        if not isinstance(family, dict):
+            raise GovernanceError("admit family must be an object")
+        if "verification" in family and family not in manifest["families"]:
+            raise GovernanceError("declare verification in the working estate before witnessing it")
 
     def author(records: list[dict[str, Any]], *, check_only: bool) -> list[str]:
         composed = root / ".kickoff/input-writes/admit-request.json"
-        _write_json(composed, {"families": families, "records": [*retirements, *records]})
+        _write_json(
+            composed,
+            {
+                "families": families,
+                "remove_families": request.get("remove_families", []),
+                "records": [*records, *retirements],
+            },
+        )
         try:
             return author_inputs(
                 root,
@@ -1606,12 +1805,19 @@ def admit(root: Path, source: Path) -> dict[str, Any]:
         raise GovernanceError(
             "admit input cannot be recorded; nothing was witnessed:\n- " + "\n- ".join(blocking)
         )
+    for proof, claims in verification.by_proof(verification.resolve(root, manifest)).items():
+        if proof in ours and len(claims) > 1:
+            raise GovernanceError(
+                f"{proof}: use witness begin/finish per changed claim, then one author record"
+            )
     records = []
     for item in resolved:
         proof_id = str(item["proof_id"])
         plant = item["plant"]
         command = item.get("command") or (
-            "./bin/test " + shlex.quote(proof_id.removeprefix("pytest:")) + " -q"
+            "./bin/test " + proof_id.removeprefix("command:")
+            if proof_id.startswith("command:native ")
+            else "./bin/test " + shlex.quote(proof_id.removeprefix("pytest:")) + " -q"
         )
         witness_begin(
             root,
@@ -1655,9 +1861,11 @@ def author_inputs(
     from agentic_starter.input_io import checked_write, destination, read_object
 
     request = read_object(source)
-    if set(request) != {"families", "records"} or not all(
-        isinstance(request[key], list) for key in request
-    ):
+    if not {"families", "records"} <= set(request) <= {
+        "families",
+        "records",
+        "remove_families",
+    } or not all(isinstance(request[key], list) for key in request):
         raise GovernanceError("author input requires families and records arrays")
     lock = destination(root, ".kickoff/input-writes/proof-estate.lock")
     lock.parent.mkdir(parents=True, exist_ok=True)
@@ -1674,16 +1882,28 @@ def author_inputs(
         families = {family["id"]: family for family in manifest["families"]}
         if len(families) != len(manifest["families"]):
             raise GovernanceError("existing duplicate families require an explicit correction")
+        removed = request.get("remove_families", [])
+        removed_verification = False
+        for name in removed:
+            if name not in families or families[name]["kind"] != "command":
+                raise GovernanceError(f"missing or non-command family: {name}")
+            removed_verification |= "verification" in families[name]
+            del families[name]
         seen: set[str] = set()
         for family in request["families"]:
             errors = _validate_family_shape(family, 0)
             if errors:
                 raise GovernanceError("; ".join(errors))
-            if family["id"] in seen:
+            if family["id"] in seen or family["id"] in removed:
                 raise GovernanceError("duplicate authored family")
             seen.add(family["id"])
             families[family["id"]] = family
         manifest["families"] = list(families.values())
+        if removed_verification and not any(
+            "verification" in family for family in families.values()
+        ):
+            manifest.pop("verification", None)
+        groups = verification.by_proof(verification.resolve(root, manifest))
         appended = []
         evidence = {
             "contract",
@@ -1700,12 +1920,17 @@ def author_inputs(
                 "modify": "proof_modification",
                 "retire": "proof_retirement",
                 "disposition": "proof_disposition",
+                "reassess": "proof_reassessment",
             }
             if action not in types:
                 raise GovernanceError("unknown proof authoring action")
             allowed = evidence | {"action", "proof_id"}
-            if action in {"retire", "disposition"}:
+            if action in {"retire", "disposition", "reassess"}:
                 allowed |= {"disposition", "replacement"}
+                if semantic.get("disposition") == "consolidate" and "supports" in semantic:
+                    allowed.add("supports")
+                if action == "reassess" and semantic.get("disposition") == "delete":
+                    allowed.add("authority")
             if action == "modify":
                 allowed |= {"witness_receipts"}
             if set(semantic) != allowed:
@@ -1727,24 +1952,35 @@ def author_inputs(
             row["replacement"] = proof if action in {"admit", "modify"} else semantic["replacement"]
             if action == "modify":
                 row["witness_receipts"] = semantic["witness_receipts"]
+            if "supports" in semantic:
+                row["supports"] = semantic["supports"]
+            if "authority" in semantic:
+                row["authority"] = semantic["authority"]
+            if proof in groups and action in {"admit", "modify"}:
+                row["verification"] = verification.revisions(groups[proof])
             appended.append(row)
         ledger = load_ledger(ledger_path) + appended
+        proposal = {
+            "proposed_manifest": manifest,
+            "proposed_ledger": ledger,
+            "author_from": len(ledger) - len(appended),
+        }
         if check_only:
             # Report what would refuse, and publish nothing.
             try:
-                validate(root, proposed_manifest=manifest, proposed_ledger=ledger)
+                validate(root, **proposal)
             except GovernanceError as exc:
                 return [line[2:] for line in str(exc).splitlines() if line.startswith("- ")] or [
                     str(exc)
                 ]
             return []
-        validate(root, proposed_manifest=manifest, proposed_ledger=ledger)
+        validate(root, **proposal)
         # All refusal checks precede publication. An I/O interruption is not success;
         # retain both files and diagnose it, never rewrite prior ledger history.
         if manifest_path.read_bytes() != manifest_bytes or ledger_path.read_bytes() != ledger_bytes:
             raise GovernanceError("proof inputs changed during qualification")
         data = yaml.safe_dump(manifest, sort_keys=False).encode()
-        if request["families"]:
+        if request["families"] or removed:
             checked_write(
                 root, "tests/proof-estate.yaml", data, lambda path: load_yaml(path), manifest_sha
             )
@@ -1788,6 +2024,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     reuse_finish_parser = reuse_actions.add_parser("finish")
     reuse_finish_parser.add_argument("--exit", dest="exit_code", type=int, required=True)
     subparsers.add_parser("report")
+    compare = subparsers.add_parser("compare", help="compare supplied member verification reports")
+    compare.add_argument("--input-json", type=Path, required=True)
     witness_parser = subparsers.add_parser("witness")
     witness_actions = witness_parser.add_subparsers(dest="witness_action", required=True)
     begin_parser = witness_actions.add_parser("begin")
@@ -1862,6 +2100,10 @@ def main(argv: Sequence[str] | None = None) -> int:
                 print(json.dumps(reuse_begin(root, args.lane), sort_keys=True))
             else:
                 print(reuse_finish(root, args.exit_code))
+        elif args.command == "compare":
+            from agentic_starter.input_io import read_object
+
+            print(json.dumps(verification.compare(root, read_object(args.input_json)), indent=2))
         elif args.command == "report":
             print(json.dumps(report(root), indent=2, sort_keys=True))
         elif args.command == "witness":

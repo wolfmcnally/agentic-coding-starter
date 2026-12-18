@@ -165,6 +165,7 @@ def run_command(
     cwd: Path,
     capture: bool = False,
     cleanup_grace: float = 0.5,
+    environment: Mapping[str, str] | None = None,
 ) -> subprocess.CompletedProcess[str]:
     """Run to completion with no elapsed limit; return 124 only for incomplete work.
 
@@ -198,6 +199,7 @@ def run_command(
         process = subprocess.Popen(
             list(command),
             cwd=cwd,
+            env=environment,
             start_new_session=True,
             stdout=subprocess.PIPE if capture else None,
             stderr=subprocess.PIPE if capture else None,

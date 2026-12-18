@@ -128,6 +128,10 @@ python_toolchain_probe() {
   local probe
   local command_exit
   probe="import example.cli, pytest, subprocess; subprocess.run(['ruff','--version'], check=True, stdout=subprocess.DEVNULL)"
+  if [[ "$python_toolchain_prefix" == "SETUP" && -f "$repo_root/tests/proof-estate.yaml" ]]; then
+    probe+="; import sys; from pathlib import Path; sys.path.insert(0,'lib')"
+    probe+="; from agentic_starter.test_governance import verification_identity; verification_identity(Path.cwd())"
+  fi
 
   if uv run --project "$project_root" --locked \
     "${python_toolchain_uv_args[@]}" python -c "$probe"; then

@@ -4,6 +4,8 @@ Use only for a frozen primary run. Check the receipt, current custody, review la
 
 ## Steps 3–4 · Plan
 
+Use [Judging a proof](../../../policies/test-suite-governance.md#judging-a-proof) for consequential guarantees. For [verification claims](../../../policies/test-suite-governance.md#verification-claims), resolve the governing profile before proposing tools. During implementation challenge the specification, witness the actual obligation and revisit affected retirements.
+
 For initial full and light review, keep the `orchestration.planning` span. Read the phase and its authorities. Settle consequential choices with the operator and write a coherent plan with concrete falsifiers. Capture it with the pinned `capture-plan --run-dir <run> --plan <artifact>` and run `./bin/check-plan-concreteness --plan <artifact>`. Preserve prior reviewed plans in order with `--prior-plan` on revisions. Correct refusals before review.
 
 Obtain independent plan advice for full review. Light review skips that advice. An eligible operator-invoked one-shot skips both steps and uses the phase as its specification. For continuations follow the approved route in recovery. The evidence lane never selects review stages.

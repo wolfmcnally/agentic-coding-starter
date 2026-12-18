@@ -57,6 +57,8 @@ options needed for diagnosis, and identify the containment as provisional.
 
 ### 2. Diagnose proportionately
 
+When a fault escapes, distinguish a missing invariant, weak oracle, broken assumption and skipped boundary. Check [verification claims](../../../policies/test-suite-governance.md#verification-claims) against the failing input and any displaced scenarios before choosing prevention.
+
 Build an evidence-backed causal account sufficient to choose a response:
 
 - locate the earliest relevant divergence, not only the final visible action;

@@ -113,7 +113,7 @@ run_full_lanes() {
   uv run --project "$project_root" --locked "${python_toolchain_uv_args[@]}" \
     python "$repo_root/lib/agentic_starter/test_runner.py" -m pytest "${full_suite[@]}" \
     || lanes_exit=$?
-  if [[ -x "$native_runner" ]]; then
+  if [[ -x "$native_runner" || -f "$repo_root/tests/proof-estate.yaml" ]]; then
     run_native_suite || native_exit=$?
     [[ "$lanes_exit" -ne 0 ]] || lanes_exit="$native_exit"
   fi

@@ -73,6 +73,7 @@ Evaluate in priority order:
 **Correctness**
 - The plan matches the target phase exactly and does not add scope.
 - Paths, types, and module layouts are plausible relative to the current repo.
+- For proposed [verification claims](../../policies/test-suite-governance.md#verification-claims), challenge the subject, assumptions, tool authority, cost and the independent risks left to tests. Check any proposed retirement against a concrete counterexample.
 - The implementation order respects intra-plan dependencies (schemas before consumers; types before interfaces; tests last).
 - Algorithm or protocol choices, parameter ranges, and data shapes are consistent with the cited brief sections.
 

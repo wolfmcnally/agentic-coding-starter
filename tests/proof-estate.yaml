@@ -1250,3 +1250,29 @@ families:
   - bin/check-release-worktrees
   - tests/test_check_release_worktrees.py
   tier: changed
+- admission: Finite, local exercises protect against a false successful gate and silent
+    loss of earlier scenarios.
+  contract: A native guarantee depends on the actual configuration, complete execution
+    and current replacement evidence.
+  covers:
+  - lib/agentic_starter/verification.py
+  - lib/agentic_starter/native_suite.py
+  - tests/test_verification.py
+  - tests/fixtures/verification/**
+  flake_rate: 0
+  id: verification-evidence
+  kind: pytest
+  nearest_overlap: Generic command selection and ledger replay cannot see missing
+    checker obligations or narrowed guarantees.
+  oracle: Disposable recipients exercise the supervised command, receipts, changed
+    selection and chronological replay against controlled faults.
+  replacement_lineage: []
+  risk_class: proof-governance
+  selectors:
+  - tests/test_verification.py
+  source_paths:
+  - lib/agentic_starter/verification.py
+  - lib/agentic_starter/native_suite.py
+  - tests/test_verification.py
+  - tests/fixtures/verification/**
+  tier: changed

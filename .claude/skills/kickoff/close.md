@@ -24,6 +24,8 @@ Perform the prepared AUTO ripple against incomplete downstream definitions after
 
 ### Step 10: Close the log and report
 
+For [verification claims](../../../policies/test-suite-governance.md#verification-claims), use the existing evidence and lessons fields. State what was established for which subject, assumptions and exclusions, independent tests retained, retirement decisions, observed costs and unresolved limits. Keep human acceptance separate.
+
 Read the validated evidence and finalized timing summaries directly to compute the block below; never substitute remembered counts or reassuring defaults when a record is absent. Run `$TELEMETRY_TOOL phase-summary --phase "$PHASE_ID"` and require every operator-input park to be closed before a completion END block. Every material count carries the exact command or deterministic procedure that produced it; a relayed number is remeasured or attributed plainly as unverified, per [`policies/verification-discipline.md`](../../../policies/verification-discipline.md).
 
 Gate executions are the rows in `gates.jsonl`; diagnostic reviews and their corrections in `gate-reviews.jsonl` are observations of those executions, never additional runs. Use the validated latest diagnostic review for each managed gate. Render execution identifiers with the canonical plain-text `Execution trace: <id>` field from `policies/log-discipline.md`; decorative formatting must not turn an identifier into a misleading commit reference.

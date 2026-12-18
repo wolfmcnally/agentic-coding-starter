@@ -2,7 +2,7 @@
 title: Test-Suite Value Governance
 date: 2026-10-12
 status: methodology
-scope: Marginal test value, bounded attempted work, diagnostic timing and truthful completion.
+scope: Marginal test value, machine-checked guarantees, replacement evidence, bounded work and truthful completion.
 ---
 
 # Test-Suite Value Governance
@@ -15,13 +15,21 @@ Judge semantic scenarios, including additions inside existing test functions. Se
 
 Mechanical inventories remain useful identifiers, not measures of value. Exact-byte, source or protocol checks may look implementation-shaped while guarding an independent public contract. Resemblance is a noisy proxy that can invert, recommending deletion of the strongest evidence. Review the contract and failure behavior before judging its syntax.
 
+## A stronger guarantee changes the comparison
+
+A fixed-width codec illustrates the difference between an inverse and an encoding contract. A checker can enumerate every input of a four-bit word at the source boundary. A sample round trip over the same inputs may then add nothing. Swapping two digits in both encoder and decoder leaves every round trip intact. The published spelling of one value can still catch the defect. A truncated input and an installation failure need their own observations too. A proof about a model leaves the correspondence with real code to be established.
+
+That judgment must survive future edits. Suppose a sample is consolidated into a table and the table into an exhaustive check. Narrowing the check to nonzero values can leave a green result and lose the original zero case. Following the whole replacement chain preserves the question the first test asked. Rerunning a changed implementation is usually sufficient while the promise holds. A weaker promise requires a fresh decision about every affected scenario.
+
+Related repositories can share definitions and qualified tools while making different claims. An immutable local decision allows a historical checkout to build offline. Comparing measured tools and required claims with the family's selected target exposes drift and delayed adoption without coupling ordinary builds to another checkout.
+
 ## Authoring evidence has a defined occasion
 
 When a test is created or modified, demonstrate that each authored assertion can fail when the protected behavior is broken. Include repaired vacuous assertions and carried assertions in modified keepers. Record the targeted defect, reached precondition, intended assertion failure and restored success. A failure at the first assertion says nothing about later assertions; receipts must explain which observations establish which claims. Existing unchanged tests do not incur a retroactive witness sweep.
 
 A targeted authoring witness and a mutation-tool survey serve different purposes. The witness establishes one authored check against a chosen defect. The survey searches for missed faults and can be costly or incomplete. Mutation tools run only on an explicit operator request, over any requested new or committed subset and for any requested duration. No routine gate, sweep or generic implementation approval supplies that request. A mutation score is never an acceptance target.
 
-Historical reset ledgers and observation receipts remain recoverable evidence. No committed mutant corpus is restored: source-anchored defect patches previously became stale, and apparent detections could arise from unrelated failures. New modifications link their own receipts; an old matching test name does not prove a new assertion. Structural checks verify recorded shape and linkage, while the selected review lane verifies semantic relevance and freshness (primary self-inspection for methodology work).
+Historical reset ledgers and observation receipts remain recoverable evidence. Source-anchored defect recipes can help a new recipient observe a failure locally. They can go stale, and an unrelated failure can masquerade as detection. Routine gates run the checks without replanting defects. New modifications link their own receipts; an old matching test name does not prove a new assertion. Structural checks verify recorded shape and linkage, while the selected review lane verifies semantic relevance and freshness (primary self-inspection for methodology work).
 
 ## Work, elapsed time and completion answer different questions
 

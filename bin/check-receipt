@@ -66,9 +66,17 @@ if uv_process.returncode != 0:
 uv_version = uv_process.stdout.strip()
 if not uv_version:
     raise RuntimeError("uv emitted an empty version descriptor")
+verification = {}
+if Path("tests/proof-estate.yaml").is_file():
+    sys.path.insert(0, str(Path.cwd() / "lib"))
+    from agentic_starter.test_governance import verification_identity
+    identity = verification_identity(Path.cwd())
+    if identity:
+        verification["verification"] = json.dumps(identity, sort_keys=True)
 print(
     json.dumps(
         {
+            **verification,
             "base_executable": base_executable,
             "base_executable_sha256": base_executable_sha256,
             "executable": executable,
@@ -133,7 +141,10 @@ def selected_runtime_descriptor(root: Path) -> dict[str, str]:
         descriptor = json.loads(raw)
     except ValueError as exc:
         raise ReceiptError(f"selected runtime emitted invalid descriptor JSON: {exc}") from exc
-    if not isinstance(descriptor, dict) or set(descriptor) != RUNTIME_DESCRIPTOR_FIELDS:
+    if not isinstance(descriptor, dict) or set(descriptor) not in (
+        RUNTIME_DESCRIPTOR_FIELDS,
+        RUNTIME_DESCRIPTOR_FIELDS | {"verification"},
+    ):
         raise ReceiptError("selected runtime emitted an invalid descriptor schema")
     if any(not isinstance(value, str) or not value for value in descriptor.values()):
         raise ReceiptError("selected runtime descriptor values must be non-empty strings")

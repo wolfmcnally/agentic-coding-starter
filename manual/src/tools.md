@@ -22,6 +22,9 @@ Repository wrappers own runtime selection and checks. Run commands from the chec
 | `./bin/kickoff-config show` | Displays maintained orchestration settings. |
 | `./bin/kickoff-tree-id` | Identifies the current candidate. |
 | `./bin/test-governance validate` | Checks the local proof inventory and its evidence. |
+| `./bin/test native …` | Runs a declared native selection and accounts for [verification claims](verification.md) when present. |
+| `./bin/test-governance reassess` | Shows current coverage chains, measured profiles and pending reviews. |
+| `./bin/test-governance compare --input-json FILE` | Compares supplied member records with a family decision offline. |
 | `./bin/lessons validate` | Validates the lessons ledger. |
 | `./bin/lessons candidates` | Reports lessons ready for operator consideration. |
 | `./bin/install-hooks` | Opts the checkout into the tracked Git hooks. |

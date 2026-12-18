@@ -53,11 +53,11 @@ Runtime resolution validates capability, not identity. A version string or execu
 
 ### `bin/setup`
 
-`./bin/setup` provisions or synchronizes the committed environment in lock-preserving mode. It is cwd- and symlink-independent, idempotent, rejects unexpected arguments, and fails if required metadata, the runtime pin, or the lockfile is missing or stale. After synchronization, it runs the dependency-chain probe; `SETUP PASS` means both provisioning and the probe succeeded.
+`./bin/setup` provisions or synchronizes the committed environment in lock-preserving mode. It is cwd- and symlink-independent, idempotent, rejects unexpected arguments, and fails if required metadata, the runtime pin, or the lockfile is missing or stale. After synchronization, it runs the dependency-chain probe; `SETUP PASS` means both provisioning and the probe succeeded. An adopting project provisions its pinned verification combination and checks the same [measured identities](test-suite-governance.md#account-for-execution) used by the native lane and receipt fingerprint.
 
 ### `bin/test`
 
-`./bin/test` with no arguments runs every repository test, including methodology/tooling tests outside the deliverable. Arguments are forwarded to the underlying test runner for focused iteration, with paths interpreted relative to the repository root. It uses the same locked environment as the full gate and preserves the test runner's exit status.
+`./bin/test` with no arguments runs every repository test, including methodology/tooling tests outside the deliverable. Arguments are forwarded to the underlying test runner for focused iteration, with paths interpreted relative to the repository root. It uses the same locked environment as the full gate and preserves the test runner's exit status. A declared native family requires an executable `bin/test-native` on the full path. For [verification claims](test-suite-governance.md#verification-claims), require a fresh, complete account of each selected obligation on both the focused and full paths.
 
 When the repository carries the universal proof-estate bundle, `--vital` selects every locally admitted vital family and `--changed-from <ref>` selects the union of every family mapped to the live candidate's changed paths. A Markdown document no family covers selects the families of the test, library and executable files that name it, or only the vital families when nothing names it; a document several families cover selects all of them. Changed code that maps to one family also selects the families of the test, library and executable files that name it, including a Python module imported by its dotted name, so a shared helper's users are tested at commit rather than only at push. Both selections are produced by the deterministic manager. Invalid governance, an unsupported runner, an unresolved ref, or any unmapped or ambiguously covered code path widens to the full retained suite. Every full run records per-test times for the manager. The manager validates preserved baseline/ledger replay, bounded-adoption state, witness references and direct-risk proofs, and reports diagnostic runtime. Ordinary elapsed time never determines correctness. No elapsed limit ends the test subprocess; a cancelled run, or one that leaves work behind, is INCOMPLETE with its reason named, not a correctness pass or failure. See test-suite-governance.md for its qualified boundary. The manifest's family choices, mappings, risk labels, timings, and witness receipts are local state; they are never inherited from another repository.
 
@@ -114,6 +114,22 @@ Parallel execution and selection follow the same split. Each profile turns on it
 `bin/mutate` belongs to the same contract with the same split. The interface is universal: `--changed-from <rev>` or `--all`; one JSON document carrying `state` (`measured`, `partial` or `unmeasured`), `tool`, `scope`, the counts `generated`, `killed`, `survived`, `timed_out` and `not_run`, and `survivors` with a `path`, `line` and `change` each; exit 0 for those three states and non-zero for any failure. The tool behind it is the language's own, a committed development dependency like any other, run so that no fault is planted in the live tree. A profile with no maintained tool declares `mutation.tool: null` with its reason and the wrapper reports `unmeasured`. The survey is never a gate member; its use is governed by [`test-suite-governance.md`](test-suite-governance.md) § Mutation survey.
 
 Recurring tools belong in committed development dependencies. Do not use ephemeral dependency injection such as an unpinned `uv run --with ...` for a repository-owned gate.
+
+### Verification profiles v1
+
+As of 2026-12-18. Retrieved 2026-12-18. These are starting points for qualification. The upstream links identify the tools. No version, family decision, installation or production assurance follows from this catalog. Use the [verification contract](test-suite-governance.md#verification-claims) for adoption, local measurement, execution, exceptions and coordinated upgrades. A repository with no adopted claims runs the usual checks without verifier dependencies.
+
+| Language and purpose | Candidate | Establish during qualification |
+|---|---|---|
+| `typescript.contracts` | [LemmaScript](https://docs.lemmascript.org/subset/) with the Dafny backend | Document the translated subset, number semantics, aliasing, effects and translation assumptions. Attribute results to the translation. |
+| `rust.contracts` | [Verus](https://github.com/verus-lang/verus) | Identify supported constructs, trusted operations, external specifications and a compatible compiler and solver together. |
+| `c.contracts` | [Frama-C WP](https://www.frama-c.com/fc-plugins/wp.html) with ACSL | Fix the machine, arithmetic and memory models, runtime-error obligations, external calls and provers. |
+| `python.search` | [CrossHair](https://crosshair.readthedocs.io/en/latest/contracts.html) | Reproduce found counterexamples. A search without a finding earns no deductive credit. |
+| `swift.model` | Independent [Lean 4](https://lean-lang.org/faq/) model with Swift conformance tests | Record the relationship between model and executable behavior. Limit deductive claims to the model. |
+| `any.protocols` | [TLA+ with TLC](https://lamport.azurewebsites.net/tla/tools.html) | Pin the model, constants, state constraints, fairness and properties. Account for exploration completeness and distinguish simulation. |
+| `any.mathematics` | [Lean 4](https://lean-lang.org/faq/) | Share immutable definitions and theorem statements. Pin libraries and checker. State the correspondence for each representation. |
+
+Prefer one shared mathematical definition where multiple implementations need it. Reuse an adequate existing contract directly. A language-specific verifier can discharge separate implementation obligations. Consumers of shared vectors establish only their observed cases. Do not infer theorem translation or require each consumer to install a model checker or proof assistant.
 
 ## Targeted tests for local commits; the full gate qualifies a push
 

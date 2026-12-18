@@ -52,6 +52,8 @@ If a surface is greenfield (the directory doesn't exist before its introduction 
 
 Before finalizing File Changes, apply `policies/verification-discipline.md`'s changed-contract sweep during planning. Search for the old names and values in callers, fixtures, tests, and validation rules; follow any actual dependency that must change for the proposed behavior. Inspect matches before deciding they need edits. Put necessary edits in File Changes and consequential non-changes under Intentionally unchanged neighbors. Repeat the affected search when review changes a target or requirement; no separate trace report is required.
 
+For consequential guarantees, use [Judging a proof](../../policies/test-suite-governance.md#judging-a-proof) in Risk and Evidence. Identify the failure and cheapest credible observation. Resolve the governing profile and shared specifications before proposing [verification claims](../../policies/test-suite-governance.md#verification-claims).
+
 Give every change that no derivation or check will re-surface its own line in File Changes or Testing Strategy: a file named only in prose, a decision recorded under Architecture Decisions, an agreement reached in conversation. A plan that is otherwise derived is trusted to be complete, so the item written as a sentence is the one nothing finds again.
 
 ### 3. Check consequential facts for freshness

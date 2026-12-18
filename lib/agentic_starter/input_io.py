@@ -13,15 +13,21 @@ from typing import Any
 
 
 def read_object(path: Path) -> dict[str, Any]:
+    if path.is_symlink():
+        raise ValueError("symlink input refused")
+    return parse_object(path.read_bytes())
+
+
+def parse_object(data: bytes | str) -> dict[str, Any]:
+    """Apply the same unambiguous input contract to files and captured reports."""
+
     def pairs(items: list[tuple[str, Any]]) -> dict[str, Any]:
         value = dict(items)
         if len(value) != len(items):
             raise ValueError("duplicate JSON input key")
         return value
 
-    if path.is_symlink():
-        raise ValueError("symlink input refused")
-    value = json.loads(path.read_bytes(), object_pairs_hook=pairs)
+    value = json.loads(data, object_pairs_hook=pairs)
     if not isinstance(value, dict):
         raise ValueError("input must be a JSON object")
     return value

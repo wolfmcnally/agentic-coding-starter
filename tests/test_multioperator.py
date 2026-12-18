@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -1158,8 +1159,14 @@ def test_transfer_equivalence_for_existing_product(tmp_path: Path) -> None:
                     and not value["adoption_verified"]
                 )
             else:
-                answers.append(response.stderr)
-                observed.append(response.returncode == 2 and expected in response.stderr)
+                # Concurrent uv invocations can prefix the same refusal with lock notices.
+                refusal = re.sub(
+                    r"\A(?:INFO Waiting to acquire exclusive lock for `[^`\n]+` at `[^`\n]+`\n)+",
+                    "",
+                    response.stderr,
+                )
+                answers.append(refusal)
+                observed.append(response.returncode == 2 and expected in refusal)
         observed.append(answers[0] == answers[1])
     observed.append(snapshot(tmp_path) == before)
     for marker, message in (
