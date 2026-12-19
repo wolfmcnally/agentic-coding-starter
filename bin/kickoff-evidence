@@ -129,7 +129,7 @@ ROLE_OPERATIONS = {
     "role.code-review": "critic",
 }
 ROLE_REASONS = {"initial", "revision", "resume", "reexecution", "fallback"}
-ROLE_HARNESSES = {"native", "claude", "codex"}
+ROLE_HARNESSES = {"native", "claude", "codex", "agy"}
 REVIEW_LANES = {"full", "light", "one-shot"}
 CLOSURE_OUTCOMES = {"accepted", "parked", "failed"}
 EVIDENCE_LANES = {"full", "light"}
@@ -1458,6 +1458,7 @@ DIRECTED_POSTURES = (
     "workspace-write",
     "danger-full-access",
     "not-read-only",
+    workflow.AGY_POSTURE,
     "unknown",
 )
 
@@ -1683,6 +1684,78 @@ def validate_delegated_launch(
         raise EvidenceError("directed delegated result bytes missing or altered")
 
 
+def validate_agy_launch(
+    run_dir: Path,
+    run: dict[str, Any],
+    registration: dict[str, Any],
+    row: dict[str, Any],
+    previous: list[dict[str, Any]],
+) -> None:
+    """Join a real review to its own launch and exact reply, separately from readiness."""
+    key = (registration["operation"], registration["attempt"])
+    dispatches = [
+        d
+        for d in load_role_dispatches_lenient(run_dir)
+        if (d["operation"], d["attempt"]) == key and d["accepted"]
+    ]
+    # The validated terminal projection omits the timestamp of its opening.
+    openings = [
+        d["recorded_at"]
+        for d in load_jsonl(run_dir / "role-dispatch.jsonl")
+        if (d["operation"], d["attempt"]) == key and d.get("state") == "opened"
+    ]
+    if len(dispatches) != 1 or len(openings) != 1:
+        raise EvidenceError("Antigravity review needs an opened and accepted terminal dispatch")
+    dispatch = dispatches[0]
+    candidate = dispatch["dispatch_candidate_id"]
+    receipt = load_json(run_dir / "role-preflight.json")
+    if (
+        "external" not in receipt
+        or receipt["workflow"] != run["workflow"]
+        or not any(
+            t["cli"] == "agy"
+            and registration["role"] in t["roles"]
+            and t["effort"] == registration["effort"]
+            for t in receipt["targets"]
+        )
+        or row["posture"] != workflow.AGY_POSTURE
+        or row["observed_model"] != workflow.BUILTIN_TARGETS["neon"][1]
+        or row["observed_effort"] != registration["effort"]
+        or not candidate
+        or candidate != dispatch["return_candidate_id"]
+    ):
+        raise EvidenceError("Antigravity review qualification, posture or candidate mismatch")
+    external = receipt["external"]
+    store = run_dir / "retained-artifacts"
+    observation = load_json(store / row["launch_evidence_sha256"])
+    prompt = (store / row["prompt_sha256"]).read_bytes().decode()
+    header = f"{workflow.AGY_STANCE} {key[0]} {key[1]} {candidate}\n"
+    if not prompt.startswith(header) or not prompt[len(header) :].strip():
+        raise EvidenceError(
+            "Antigravity assignment lacks its read-only attempt and candidate header"
+        )
+    try:
+        worker, _ = workflow.agy_exchange(
+            observation,
+            cwd=run["repository_root"],
+            coordinator=external["request"]["coordinator"],
+            effort=registration["effort"],
+            prompt=prompt,
+            start=openings[0],
+            end=dispatch["recorded_at"],
+        )
+    except workflow.WorkflowError as exc:
+        raise EvidenceError(str(exc)) from exc
+    others = [o["launch"]["address"] for o in external["observations"]]
+    others.extend(
+        load_json(store / old["launch_evidence_sha256"])["launch"]["address"]
+        for old in previous
+        if old["posture"] == workflow.AGY_POSTURE
+    )
+    if worker in others:
+        raise EvidenceError("Antigravity advice requires a fresh independent worker")
+
+
 def load_directed_launches(run_dir: Path) -> dict[tuple[str, int], dict[str, Any]]:
     """What the coordinator attests about a launch the tool did not witness."""
     file = run_dir / "directed-review-launches.jsonl"
@@ -1713,7 +1786,8 @@ def load_directed_launches(run_dir: Path) -> dict[tuple[str, int], dict[str, Any
         if (
             key in rows
             or registration is None
-            or directed_review_for(directions, *key) is None
+            or (registration["harness"] != "agy" and directed_review_for(directions, *key) is None)
+            or (row["posture"] == workflow.AGY_POSTURE) != (registration["harness"] == "agy")
             or _registration_digest(registration) != row["registration_sha256"]
         ):
             raise EvidenceError(
@@ -1728,6 +1802,8 @@ def load_directed_launches(run_dir: Path) -> dict[tuple[str, int], dict[str, Any
                 raise EvidenceError(
                     "directed-launch attestation's retained evidence is missing or altered"
                 )
+        if registration["harness"] == "agy":
+            validate_agy_launch(run_dir, run, registration, row, list(rows.values()))
         if delegated:
             validate_delegated_launch(run_dir, run, registration, row, list(rows.values()))
         rows[key] = row
@@ -1831,6 +1907,23 @@ def validate_role_record(
     if set(record) != required or record.get("schema_version") != SCHEMA_VERSION:
         raise EvidenceError("invalid role-attempt record schema")
     operation = record.get("operation")
+    selected = run["workflow"]["roles"].get(ROLE_OPERATIONS.get(operation), {})
+    if (
+        record.get("harness") == "agy"
+        or record.get("model") == "neon"
+        or selected.get("model") == "neon"
+    ):
+        if (
+            run["workflow"]["mode"] != "primary"
+            or operation not in REVIEW_OPERATIONS
+            or record.get("harness") != "agy"
+            or record.get("model") != "neon"
+            or selected.get("model") != "neon"
+            or selected.get("effort") != record.get("effort")
+        ):
+            raise EvidenceError(
+                "Antigravity review must match an externally qualified primary adviser"
+            )
     if run["workflow"]["mode"] == "primary":
         if operation not in REVIEW_OPERATIONS or record.get("harness") == "native":
             raise EvidenceError("primary mode only dispatches independent review instances")
@@ -1952,7 +2045,7 @@ def command_register_role_attempt(arguments: argparse.Namespace) -> None:
     atomic_json(arguments.output, record)
     if arguments.cause:
         atomic_json(Path(str(arguments.output) + ".cause.json"), {"cause": arguments.cause})
-    if arguments.harness == "native" or directed_review_for(
+    if arguments.harness in {"native", "agy"} or directed_review_for(
         load_directed_reviews(arguments.run_dir), record["operation"], record["attempt"]
     ):
         # An external dispatch gets its spans built by `kickoff-config watch`.
@@ -2014,7 +2107,10 @@ def command_record_unlaunched_attempt(arguments: argparse.Namespace) -> None:
 
 def require_directed_launch(run_dir: Path, operation: str, attempt: int) -> None:
     """An owner-directed review counts only with its retained launch attestation."""
-    if directed_review_for(load_directed_reviews(run_dir), operation, attempt) is None:
+    if directed_review_for(load_directed_reviews(run_dir), operation, attempt) is None and not any(
+        r["harness"] == "agy" and (r["operation"], r["attempt"]) == (operation, attempt)
+        for r in load_jsonl(run_dir / "role-attempts.jsonl")
+    ):
         return
     if (operation, attempt) not in load_directed_launches(run_dir):
         raise EvidenceError(
@@ -2049,6 +2145,17 @@ def command_record_owner_directed_review(arguments: argparse.Namespace) -> None:
             target["effort"],
         ):
             raise EvidenceError("owner direction must preserve the frozen delegated target")
+    selected = run["workflow"]["roles"][ROLE_OPERATIONS[arguments.operation]]
+    if (
+        arguments.harness == "agy" or arguments.model == "neon" or selected["model"] == "neon"
+    ) and (
+        arguments.harness != "agy"
+        or arguments.model != "neon"
+        or selected["model"] != "neon"
+        or arguments.effort != selected["effort"]
+        or arguments.operation not in REVIEW_OPERATIONS
+    ):
+        raise EvidenceError("a direction cannot replace an external Neon preflight")
     if arguments.coder_posture is not None and (
         run["workflow"]["mode"] != "delegated" or arguments.operation != "role.implement"
     ):
@@ -2114,8 +2221,15 @@ def command_attest_directed_launch(arguments: argparse.Namespace) -> None:
     }
     if ledger.get(key) != registration:
         raise EvidenceError("registration does not match the run's recorded attempt")
-    if directed_review_for(load_directed_reviews(run_dir), *key) is None:
-        raise EvidenceError("only an owner-directed review carries a launch attestation")
+    if (
+        registration["harness"] != "agy"
+        and directed_review_for(load_directed_reviews(run_dir), *key) is None
+    ):
+        raise EvidenceError(
+            "only a directed or external Antigravity review carries a launch attestation"
+        )
+    if (arguments.posture == workflow.AGY_POSTURE) != (registration["harness"] == "agy"):
+        raise EvidenceError("Antigravity Auto readback cannot attest a sandbox")
     if key in load_directed_launches(run_dir):
         raise EvidenceError("this attempt's launch is already attested")
     digests = {}
@@ -2176,6 +2290,10 @@ def command_attest_directed_launch(arguments: argparse.Namespace) -> None:
             record,
             list(load_directed_launches(run_dir).values()),
         )
+    if registration["harness"] == "agy":
+        validate_agy_launch(
+            run_dir, run, registration, record, list(load_directed_launches(run_dir).values())
+        )
     append_jsonl(run_dir / "directed-review-launches.jsonl", record)
     load_directed_launches(run_dir)
     for field, observed in (
@@ -2184,6 +2302,7 @@ def command_attest_directed_launch(arguments: argparse.Namespace) -> None:
     ):
         if (
             run["workflow"]["mode"] == "primary"
+            and registration["harness"] != "agy"
             and observed != "unknown"
             and observed != registration[field]
         ):
@@ -2252,7 +2371,7 @@ def command_span_recipe(arguments: argparse.Namespace) -> None:
     validate_run_dir(arguments.run_dir)
     record = load_json(arguments.registration)
     if not isinstance(record, dict) or (
-        record.get("harness") != "native"
+        record.get("harness") not in {"native", "agy"}
         and directed_review_for(
             load_directed_reviews(arguments.run_dir),
             record.get("operation"),
@@ -3080,6 +3199,7 @@ def command_ingest_advice(arguments: argparse.Namespace) -> None:
     if any(r["report_id"] == identifier for r in reports):
         raise EvidenceError("advisory report is immutable and already recorded")
     row["raw_artifact_sha256"] = raw_digest
+    validate_agy_reply(arguments.run_dir, row)
     reports.append(row)
     atomic_json(arguments.run_dir / "advisory-reports.json", reports)
     print("ADVICE RECORDED; primary disposition owns acceptance")
@@ -3125,8 +3245,33 @@ def read_advice_source(source: Path, *, consumer: Path | None = None) -> dict[st
     return verified
 
 
+def validate_agy_reply(run_dir: Path, report: dict[str, Any]) -> None:
+    keys = {
+        (r["operation"], r["attempt"])
+        for r in load_jsonl(run_dir / "role-attempts.jsonl")
+        if r["harness"] == "agy"
+    }
+    if not keys:
+        return
+    for dispatch in load_role_dispatches_lenient(run_dir):
+        key = (dispatch["operation"], dispatch["attempt"])
+        if key not in keys or report["span_id"] != dispatch["intelligence_span_id"]:
+            continue
+        require_directed_launch(run_dir, *key)
+        row = load_directed_launches(run_dir)[key]
+        evidence = load_json(run_dir / "retained-artifacts" / row["launch_evidence_sha256"])
+        body = evidence["response"]["envelope"]["body"]
+        if (
+            hashlib.sha256(body.encode()).hexdigest() != report.get("raw_artifact_sha256")
+            or json.loads(body) != report["report"]
+        ):
+            raise EvidenceError("Antigravity review differs from its exact returned advice")
+
+
 def validate_raw_advice(run_dir: Path, reports: list[dict[str, Any]]) -> None:
     for report in reports:
+        if Path(report.get("source_run", str(run_dir))) == run_dir:
+            validate_agy_reply(run_dir, report)
         if "raw_artifact_sha256" in report:
             verify_retained_evidence(
                 Path(report.get("source_run", str(run_dir))),

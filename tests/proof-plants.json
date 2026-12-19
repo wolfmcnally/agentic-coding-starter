@@ -359,6 +359,15 @@
       "with": "    run_dir = require_persistent_directory(\n"
     }
   },
+  "pytest:tests/test_kickoff_evidence.py::test_external_neon_advice_binds_native_exchange": {
+    "defect": "Accept reply attributed to the wrong reviewer",
+    "expect": "OTHER WORKER ACCEPTED",
+    "plant": {
+      "path": "lib/agentic_starter/workflow.py",
+      "replace": "            or reply[\"sender\"] != worker\n",
+      "with": ""
+    }
+  },
   "pytest:tests/test_kickoff_evidence.py::test_final_command_must_pass_under_the_active_manifest": {
     "defect": "Accept any successful final command from the current manifest.",
     "expect": "MIXED FINAL GATES ACCEPTED",

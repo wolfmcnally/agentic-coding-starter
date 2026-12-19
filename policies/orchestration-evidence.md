@@ -240,6 +240,15 @@ Export, carry and acceptance revalidate the attested originals, and later contin
 
 An attested continuation starts its own role numbering at 1 if any additional review is separately authorized; the receipt preserves historical provenance and does not assign local attempt numbers or authorize another pass.
 
+## External Antigravity advice
+
+Only a frozen primary-mode Neon adviser can use this path. Apply the [native observation contract](role-models.md#external-antigravity-advice) during external preflight. Preserve the phase budget and candidate checks. A matching pin supplies the route without an owner-directed substitution. A direction cannot bypass qualification.
+
+1. Register `--harness agy --model neon` with the frozen effort and correct review operation. Use start-advice and the generated span recipe. Open the dispatch before creating the worker. Keep the primary as coordinator and supervise the deadline, stop and terminal response.
+2. The first prompt line must be exactly `Read-only review. Do not write files, change settings or delegate. <operation> <attempt> <candidate>` with the registered operation, decimal attempt and dispatch product id substituted. Follow it with a newline and the canonical review assignment, research limits and reply instructions. Require the exact advisory JSON in the correlated reply body. Keep the prompt and exchange private. Use a fresh session per attempt.
+3. Close both spans and the dispatch truthfully. For an accepted return use `attest-directed-launch` with the registration, prompt file and a single observation object as launch evidence in the same format as one preflight row. Supply the observed native model and effort and `--posture auto-read-only-requested`. A claim of sandbox enforcement refuses. Record any unexpected write or permission event as a failure even if the final candidate matches.
+4. Use `ingest-findings --input` with the exact UTF-8 response body, without an added newline or reserialization. Replay checks the retained launch, prompt, worker, candidate, assignment, return interval and report bytes. A changed candidate, alternate sender, unqualified attempt or substituted advice cannot count. These are coordinator-attested observations. The ledger does not authenticate the host or prove absence of transient writes.
+
 ## Owner-directed review outside the watcher
 
 The watcher is the default launcher and the methodology needs no other. When the owner directs, for a named task, that a review be performed by a particular reviewer or started by another launcher, the run records that direction and accepts the review as what it is. Verify the attributable instruction through an existing trusted channel first, exactly as for the single-use exception; the CLI records a verified instruction and authenticates nothing.

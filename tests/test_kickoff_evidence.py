@@ -274,9 +274,11 @@ def initialize(
     evidence_lane: str = "full",
     follow_up_route: str = "direct-fix",
     authorities: tuple[str, ...] = ("phase.md::Acceptance", "policy.md"),
+    preflight_receipt: Path | None = None,
 ) -> str:
-    receipt = run_dir.parent / f"{run_dir.name}-preflight.json"
-    write_fixture_receipt(receipt, mode=mode)
+    receipt = preflight_receipt or run_dir.parent / f"{run_dir.name}-preflight.json"
+    if preflight_receipt is None:
+        write_fixture_receipt(receipt, mode=mode)
     handle = start_trace(
         engine_root=repository,
         scope_root=repository,
@@ -4246,3 +4248,273 @@ def test_prune_removes_only_aged_accepted_runs_outside_keep_window(tmp_path: Pat
     assert not prunable.exists(), "AGED ACCEPTED RUN WAS NOT PRUNED"
     for protected in (active, failed, ancestor, recent):
         assert protected.is_dir(), f"PROTECTED RUN WAS REMOVED: {protected.name}"
+
+
+def test_external_neon_advice_binds_native_exchange(repository: Path, tmp_path: Path) -> None:
+    """A valid probe never authorizes a different worker's report or a substituted result."""
+    from datetime import UTC, datetime
+
+    from test_kickoff_config import run_manager, seeded_config
+
+    config = tmp_path / "fixture-config.yaml"
+    doc = yaml.safe_load(seeded_config(tmp_path).read_text())
+    doc["workflow"].update(mode="primary", allowed_harnesses=["codex", "agy"])
+    for role in ("reviewer", "critic"):
+        doc["workflow"]["adviser_models"]["codex"][role] = ["neon"]
+        doc["role_models"]["codex"][role] = {"model": "sol", "effort": "high"}
+    config.write_text(yaml.safe_dump(doc))
+    coordinator = {"harness": "codex", "machine_id": "fixture", "session_id": "coordinator"}
+
+    def exchange(session, root, prompt, body):
+        worker = {**coordinator, "harness": "agy", "session_id": session}
+        stamp = datetime.now(UTC).isoformat()
+        requested = {"model": "gemini-4-neon", "effort": "high", "execution_mode": "auto"}
+        creation = {
+            "scope": "original-creation-before-input",
+            "source": "native-ACP-config-options",
+            "observed_at": stamp,
+            "required_execution_mode": "auto",
+            "execution_mode": "auto",
+        }
+        sent = {
+            "sender": coordinator,
+            "to": worker,
+            "sent_at": stamp,
+            "body": prompt,
+            "nonce": "one",
+            "nexus_id": "fixture",
+        }
+        digest = hashlib.sha256(
+            json.dumps(sent, sort_keys=True, separators=(",", ":")).encode()
+        ).hexdigest()
+        return {
+            "launch": {
+                "address": worker,
+                "state": "created",
+                "route": {"cwd": str(root)},
+                "launch": {
+                    "effective_source": "agy-native-readback",
+                    "requested": requested,
+                    "mismatches": [],
+                    "effective": {**requested, "creation": creation},
+                },
+            },
+            "assignment": {"envelope": sent, "message_id": digest},
+            "response": {
+                "envelope": {
+                    **sent,
+                    "sender": worker,
+                    "to": coordinator,
+                    "nonce": "two",
+                    "reply_to": digest,
+                    "body": body,
+                }
+            },
+        }
+
+    direct = run_manager(config, "preflight")
+    assert direct.returncode and "prepare-external-preflight" in direct.stderr
+    directory = tmp_path / "probe"
+    receipt = tmp_path / "receipt.json"
+    prep = run_manager(
+        config,
+        "prepare-external-preflight",
+        "--directory",
+        str(directory),
+        "--coordinator",
+        json.dumps(coordinator),
+        "--scope",
+        "fixture",
+        "--launcher",
+        "test",
+    )
+    assert prep.returncode == 0, prep.stderr
+    request = json.loads((directory / "request.json").read_text())
+    assert request["targets"] == [
+        {
+            "cli": "agy",
+            "model": "gemini-4-neon",
+            "effort": "high",
+            "roles": ["critic", "reviewer"],
+            "write_enabled": False,
+        }
+    ]
+    answer = json.dumps(
+        {
+            "answer": "KICKOFF_PREFLIGHT_OK " + Path(request["probe_path"]).read_text(),
+            "toolchain": None,
+        }
+    )
+    probe = exchange("probe", ROOT, (directory / "prompt-0.txt").read_text(), answer)
+    evidence = tmp_path / "observations.json"
+
+    def collect():
+        evidence.write_text(json.dumps([probe]))
+        return run_manager(
+            config,
+            "collect-external-preflight",
+            "--directory",
+            str(directory),
+            "--observations",
+            str(evidence),
+            "--receipt",
+            str(receipt),
+        )
+
+    actual = probe["launch"]["launch"]["effective"]
+    actual["effort"] = "medium"
+    rejected = collect()
+    assert rejected.returncode and "Antigravity" in rejected.stderr and not receipt.exists(), (
+        "WRONG NEON EFFORT ACCEPTED"
+    )
+    actual["effort"] = "high"
+    accepted = collect()
+    assert accepted.returncode == 0, accepted.stderr
+    run_dir = tmp_path / "run"
+    initialize(repository, run_dir, mode="primary", preflight_receipt=receipt)
+    metadata = json.loads((run_dir / "run.json").read_text())
+    registration = run_dir / "critic.json"
+    registered = run(
+        "register-role-attempt",
+        "--run-dir",
+        str(run_dir),
+        "--operation",
+        "role.code-review",
+        "--attempt",
+        "1",
+        "--role",
+        "critic",
+        "--harness",
+        "agy",
+        "--model",
+        "neon",
+        "--effort",
+        "high",
+        "--reason",
+        "initial",
+        "--output",
+        str(registration),
+    )
+    assert registered.returncode == 0 and "span recipe" in registered.stdout, registered.stderr
+    claimed = run("start-advice", "--run-dir", str(run_dir), "--registration", str(registration))
+    assert claimed.returncode == 0, claimed.stderr
+    again = run("start-advice", "--run-dir", str(run_dir), "--registration", str(registration))
+    assert again.returncode != 0 and "already launched" in again.stderr
+    claims = advisory.launches(repository, metadata["phase"])
+    assert [(c["operation"], c["pass"]) for c in claims] == [("role.code-review", 1)]
+
+    candidate = run("current-candidate", "--run-dir", str(run_dir), "--reason", "dispatch")
+    assert candidate.returncode == 0, candidate.stderr
+    routing = {"role": "critic", "harness": "agy", "model": "neon", "effort": "high"}
+    intelligence = start_span(
+        engine_root=repository,
+        trace_id=metadata["telemetry_trace_id"],
+        parent_span_id=metadata["telemetry_root_span_id"],
+        category="intelligence",
+        operation="role.code-review",
+        attempt=1,
+        **routing,
+    )
+    opened = open_role_dispatch(
+        run_dir,
+        registration,
+        intelligence.span_id,
+        dispatch_candidate=candidate.stdout.strip(),
+    )
+    assert opened.returncode == 0, opened.stderr
+    prompt = tmp_path / "prompt"
+    prompt.write_text(
+        "Read-only review. Do not write files, change settings or delegate. "
+        f"role.code-review 1 {candidate.stdout.strip()}\nReview."
+    )
+    reply = json.dumps({"summary": "Bounded review", "findings": []})
+    observation = exchange("critic", repository, prompt.read_text(), reply)
+    wait = start_span(
+        engine_root=repository,
+        trace_id=metadata["telemetry_trace_id"],
+        parent_span_id=intelligence.span_id,
+        category="wait",
+        operation="role.code-review",
+        attempt=1,
+        **routing,
+    )
+    for span_id in (wait.span_id, intelligence.span_id):
+        finish_span(
+            engine_root=repository,
+            trace_id=metadata["telemetry_trace_id"],
+            span_id=span_id,
+            outcome="success",
+            exit_code=0,
+        )
+    dispatched = run(
+        "record-role-dispatch",
+        "--run-dir",
+        str(run_dir),
+        "--registration",
+        str(registration),
+        "--state",
+        "accepted",
+        "--idle-telemetry",
+        "unavailable",
+        "--intelligence-span-id",
+        intelligence.span_id,
+        "--wait-span-id",
+        wait.span_id,
+    )
+    assert dispatched.returncode == 0, dispatched.stderr
+
+    report = tmp_path / "report.json"
+    report.write_text(json.dumps({"summary": "Bounded review", "findings": []}))
+
+    def ingest() -> subprocess.CompletedProcess[str]:
+        return run(
+            "ingest-findings",
+            "--run-dir",
+            str(run_dir),
+            "--kind",
+            "code",
+            "--input",
+            str(report),
+            "--candidate",
+            candidate.stdout.strip(),
+            "--review-span-id",
+            intelligence.span_id,
+        )
+
+    assert ingest().returncode != 0
+
+    def attest():
+        evidence.write_text(json.dumps(observation))
+        return run(
+            "attest-directed-launch",
+            "--run-dir",
+            str(run_dir),
+            "--registration",
+            str(registration),
+            "--launch-evidence",
+            str(evidence),
+            "--prompt",
+            str(prompt),
+            "--observed-model",
+            "gemini-4-neon",
+            "--observed-effort",
+            "high",
+            "--posture",
+            "auto-read-only-requested",
+        )
+
+    response = observation["response"]["envelope"]
+    sender = response["sender"]
+    response["sender"] = {**sender, "session_id": "another"}
+    assert attest().returncode != 0, "OTHER WORKER ACCEPTED"
+    response["sender"] = sender
+    bound = attest()
+    assert bound.returncode == 0, bound.stderr
+    report.write_text(reply + "\n")
+    altered = ingest()
+    assert altered.returncode and "exact returned advice" in altered.stderr, (
+        "SUBSTITUTE NEON ADVICE ACCEPTED"
+    )
+    report.write_text(reply)
+    final = ingest()
+    assert final.returncode == 0, final.stderr

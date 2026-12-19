@@ -19,6 +19,8 @@ last-reviewed: 2026-09-29
 
 Product defaults are `workflow.mode: auto` and cross-provider advisory preference. An eligible primary plans/codes inline; a constrained primary uses delegated roles. `./bin/kickoff-config show workflow` shows the configured authority and role execution. `set-workflow --file <json>` updates the complete workflow section atomically; `reset workflow` restores defaults. Existing quality/balanced/economy presets explicitly select delegated mode and edit its role pins. Do not describe dormant planner/coder pins as active in primary mode. Use explicit deployment targets for managed backends; preserve credential/handling restrictions. Kickoff consults optional usage tooling before model preflight.
 
+For external Neon advice configure the workflow, not a direct CLI preset. Follow the [adviser-only configuration](../../../policies/role-models.md#external-antigravity-advice).
+
 The ordinary four-role pin commands below remain available for delegated work. Methodology changes to this configuration are primary one-shot, without independent review, with commit/push authority after required checks.
 
 

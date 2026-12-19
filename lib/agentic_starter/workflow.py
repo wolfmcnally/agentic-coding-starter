@@ -7,10 +7,12 @@ The same pure resolver drives preflight, receipts, and dispatch validation.
 from __future__ import annotations
 
 import copy
+import hashlib
 import json
 import math
 import shutil
 import subprocess
+from datetime import datetime
 from typing import Any
 
 ROLES = ("planner", "reviewer", "coder", "critic")
@@ -75,6 +77,19 @@ def validate(value: Any) -> dict[str, Any]:
     if not isinstance(advisers, dict) or not harnesses <= set(advisers) <= set(INVOKING_HARNESSES):
         raise WorkflowError("adviser_models requires claude and codex pins")
     for harness in value["allowed_harnesses"]:
+        if (
+            harness == "agy"
+            and harness not in value["primary_models"]
+            and harness not in advisers
+            and any(
+                "neon" in choices
+                for pins in advisers.values()
+                if isinstance(pins, dict)
+                for choices in pins.values()
+                if isinstance(choices, list)
+            )
+        ):
+            continue  # External review only. Do not grant primary authority.
         if harness not in value["primary_models"] or harness not in advisers:
             raise WorkflowError(
                 f"allowed harness {harness} requires its own primary_models and adviser_models pins"
@@ -139,6 +154,8 @@ def validate(value: Any) -> dict[str, Any]:
     identities = [t["model"] for t in value["targets"].values()]
     if len(identities) != len(set(identities)):
         raise WorkflowError("custom target identities must be unambiguous")
+    if "neon" in value["targets"]:
+        raise WorkflowError("neon is reserved for the native Antigravity deployment")
     for name, deployment in value["targets"].items():
         if any(
             deployment["model"] == model and name != selector
@@ -191,7 +208,7 @@ def resolve(
     document: dict[str, Any], harness: str, primary_model: str | None = None
 ) -> dict[str, Any]:
     config = settings(document)
-    if harness not in config["allowed_harnesses"]:
+    if harness not in config["allowed_harnesses"] or harness not in config["primary_models"]:
         raise WorkflowError("invoking harness is not permitted")
     primary = primary_model or config["primary_models"][harness]
     eligible = primary in config["eligible_primary_models"]
@@ -229,6 +246,12 @@ def resolve(
         destination = target(name, config)
         if destination["harness"] not in config["allowed_harnesses"]:
             raise WorkflowError(f"{role} target is forbidden; select permitted pins")
+        if name == "neon" and (
+            mode != "primary"
+            or role not in {"reviewer", "critic"}
+            or pin.get("effort") not in {"low", "medium", "high", "xhigh"}
+        ):
+            raise WorkflowError("external Neon requires primary advice with explicit effort")
         roles[role] = {
             "model": name,
             "effort": pin.get("effort"),
@@ -440,3 +463,89 @@ def child_environment(
         environment["CLAUDE_CODE_DISABLE_BACKGROUND_TASKS"] = "1"
     environment["KICKOFF_DELEGATION_DEPTH"] = "1"
     return environment
+
+
+# Auto is a native execution mode. It conveys no filesystem confinement.
+AGY_STANCE = "Read-only review. Do not write files, change settings or delegate."
+AGY_POSTURE = "auto-read-only-requested"
+
+
+def agy_exchange(
+    observation: dict[str, Any],
+    *,
+    cwd: str,
+    coordinator: dict[str, str],
+    effort: str,
+    prompt: str,
+    start: str,
+    end: str,
+) -> tuple[dict[str, str], str]:
+    """Validate a retained native launch and correlated exchange, never a CLI attestation."""
+
+    def timestamp(value: str) -> datetime:
+        instant = datetime.fromisoformat(value)
+        if instant.tzinfo is None:
+            raise WorkflowError("missing timezone")
+        return instant
+
+    try:
+        host = observation["launch"]
+        native = host["launch"]
+        worker = host["address"]
+        effective = native["effective"]
+        creation = effective["creation"]
+        requested = {
+            "model": BUILTIN_TARGETS["neon"][1],
+            "effort": effort,
+            "execution_mode": "auto",
+        }
+        assignment = observation["assignment"]
+        sent = assignment["envelope"]
+        reply = observation["response"]["envelope"]
+        if (
+            set(worker) != {"machine_id", "session_id", "harness"}
+            or any(
+                not isinstance(v, str) or not v.strip() or v == "unknown" for v in worker.values()
+            )
+            or worker["harness"] != "agy"
+            or worker == coordinator
+            or host["route"]["cwd"] != cwd
+            or host["state"] != "created"
+            or "after_create_error" in host
+            or native["effective_source"] != "agy-native-readback"
+            or native["mismatches"] != []
+            or native["requested"] != requested
+            or any(effective[k] != v for k, v in requested.items())
+            or creation["scope"] != "original-creation-before-input"
+            or creation["required_execution_mode"] != "auto"
+            or creation["execution_mode"] != "auto"
+            or creation["source"] != "native-ACP-config-options"
+            or not timestamp(start)
+            <= timestamp(creation["observed_at"])
+            <= timestamp(sent["sent_at"])
+            <= timestamp(reply["sent_at"])
+            <= timestamp(end)
+            or not sent["nexus_id"]
+            or sent["nexus_id"] != reply["nexus_id"]
+            or sent["sender"] != coordinator
+            or sent["to"] != worker
+            or reply["sender"] != worker
+            or reply["to"] != coordinator
+            or not sent["nonce"]
+            or not reply["nonce"]
+            or hashlib.sha256(
+                json.dumps(
+                    sent, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False
+                ).encode()
+            ).hexdigest()
+            != assignment["message_id"]
+            or reply["reply_to"] != assignment["message_id"]
+            or sent["body"] != prompt
+            or not prompt.startswith(AGY_STANCE)
+            or not isinstance(reply["body"], str)
+            or not reply["body"].strip()
+        ):
+            raise WorkflowError("Antigravity native readback or exchange mismatch")
+        return worker, reply["body"]
+    except (KeyError, ValueError, TypeError, AttributeError) as exc:
+        raise WorkflowError(f"invalid external Antigravity evidence: {exc}") from exc

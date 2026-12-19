@@ -36,6 +36,7 @@ recipe stays inspectable without being re-typed.
 from __future__ import annotations
 
 import argparse
+import copy
 import hashlib
 import json
 import math
@@ -449,8 +450,10 @@ def validate_document(document: Any) -> MutableMapping[str, Any]:
     validate_budgets(document.get("run_budgets"))
     validate_research_budgets(document.get("research_budgets"))
     try:
-        for harness in workflow.settings(document)["allowed_harnesses"]:
-            workflow.resolve(document, harness)
+        config = workflow.settings(document)
+        for harness in config["allowed_harnesses"]:
+            if harness in config["primary_models"]:
+                workflow.resolve(document, harness)
     except workflow.WorkflowError as exc:
         die(str(exc))
     return document
@@ -656,7 +659,8 @@ def show_research(section: MutableMapping[str, Any] | None) -> None:
 def show(document: MutableMapping[str, Any], scope: str) -> None:
     if scope in ("all", "workflow"):
         harness = detect_harness()
-        allowed = workflow.settings(document)["allowed_harnesses"]
+        config = workflow.settings(document)
+        allowed = [h for h in config["allowed_harnesses"] if h in config["primary_models"]]
         try:
             if harness in allowed:
                 print(json.dumps(workflow.resolve(document, harness), indent=2))
@@ -1326,6 +1330,11 @@ def resolve_preflight(
     try:
         resolution = workflow.resolve(config_document, harness, primary_model)
         config = workflow.settings(config_document)
+        if direct and any(
+            r["execution"] == "independent" and r["model"] == "neon"
+            for r in resolution["roles"].values()
+        ):
+            die("Neon advice requires prepare-external-preflight; no direct launcher")
         # Resolve absent cross-provider executables before asking usage about an account
         # that the operator does not have. No model or candidate is transmitted here.
         if direct and resolution["mode"] == "primary":
@@ -1501,6 +1510,38 @@ def external_address(value: Any) -> dict[str, str]:
     return value
 
 
+def receipt_descriptors(
+    resolution: dict[str, Any], harness: str, *, external: bool = True
+) -> list[dict[str, Any]]:
+    """External-only advisers must never enter a direct CLI recipe."""
+    ordinary = copy.deepcopy(resolution)
+    groups: dict[str, list[str]] = {}
+    for role, pin in ordinary["roles"].items():
+        if pin["model"] != "neon" or pin["execution"] == "inline":
+            continue
+        if (
+            not external
+            or resolution["mode"] != "primary"
+            or role not in REVIEW_ROLE_KINDS
+            or not pin["effort"]
+        ):
+            die("Neon is available only for external primary advice")
+        groups.setdefault(pin["effort"], []).append(role)
+        pin.update(execution="inline", effort=None)
+    rows = preflight_target_descriptors(effective_models(ordinary), harness)
+    for effort, roles in groups.items():
+        rows.append(
+            {
+                "cli": "agy",
+                "model": workflow.BUILTIN_TARGETS["neon"][1],
+                "effort": effort,
+                "roles": sorted(roles),
+                "write_enabled": False,
+            }
+        )
+    return sorted(rows, key=lambda row: json.dumps(row, sort_keys=True))
+
+
 def external_prompt(request: dict[str, Any], target: dict[str, Any]) -> str:
     prompt = (
         preflight_prompt(request["probe_path"]).replace(
@@ -1509,6 +1550,8 @@ def external_prompt(request: dict[str, Any], target: dict[str, Any]) -> str:
         + ' Return only JSON: {"answer":"<exact response>","toolchain":null}.'
         + " Do not delegate, change settings or perform phase work. DRY, KISS, YAGNI."
     )
+    if target["cli"] == "agy":
+        prompt = workflow.AGY_STANCE + " " + prompt
     if target["write_enabled"]:
         prompt += (
             f" Also run {TOOLCHAIN_PROBE_COMMAND} from {request['repository_root']} exactly once."
@@ -1525,12 +1568,11 @@ def prepare_external_preflight(arguments: argparse.Namespace) -> None:
         die("external preflight cannot be prepared by a delegated session")
     harness = detect_harness()
     resolution = resolve_preflight(arguments.primary_model, harness, direct=False)
-    targets = preflight_target_descriptors(effective_models(resolution), harness)
-    # This observation contract has only been qualified for first-party Codex sessions.
+    targets = receipt_descriptors(resolution, harness)
     if not targets or any(
-        t["cli"] != "codex" or not t["model"] or not t["effort"] for t in targets
+        t["cli"] not in {"codex", "agy"} or not t["model"] or not t["effort"] for t in targets
     ):
-        die("external preflight requires explicit Codex model/effort targets")
+        die("external preflight requires explicit Codex or Antigravity model/effort targets")
     evidence = external_json(arguments.owner_evidence) if arguments.owner_evidence else None
     if arguments.coder_posture == "danger-full-access" and (
         not isinstance(evidence, dict)
@@ -1625,9 +1667,7 @@ def verify_external_preflight(document: dict[str, Any]) -> None:
     ):
         die("external full-access coder requires verified scoped owner evidence")
     coordinator = external_address(request["coordinator"])
-    descriptors = preflight_target_descriptors(
-        effective_models(document["workflow"]), document["harness"]
-    )
+    descriptors = receipt_descriptors(document["workflow"], document["harness"])
     if (
         request["targets"] != descriptors
         or not descriptors
@@ -1653,6 +1693,37 @@ def verify_external_preflight(document: dict[str, Any]) -> None:
             or not isinstance(response, dict)
         ):
             die("malformed external preflight evidence")
+        if target["cli"] == "agy":
+            try:
+                worker, body = workflow.agy_exchange(
+                    observed,
+                    cwd=str(REPO_ROOT),
+                    coordinator=coordinator,
+                    effort=target["effort"],
+                    prompt=external_prompt(request, target),
+                    start=request["created_at"],
+                    end=document["created_at"],
+                )
+                if worker in workers or coordinator["harness"] != document["harness"]:
+                    die("Antigravity preflight identity mismatch")
+                workers.append(worker)
+                if (
+                    external_time(response["envelope"]["sent_at"])
+                    - external_time(assignment["envelope"]["sent_at"])
+                ).total_seconds() > PREFLIGHT_TIMEOUT_SECONDS:
+                    die("external preflight response exceeded the preflight deadline")
+                result = json.loads(body)
+                if (
+                    not isinstance(result, dict)
+                    or set(result) != {"answer", "toolchain"}
+                    or result["toolchain"] is not None
+                    or not isinstance(result["answer"], str)
+                ):
+                    die("invalid Antigravity read challenge result")
+                validate_preflight_answer(result["answer"], request["probe_sha256"])
+            except (ValueError, RuntimeError, TypeError) as exc:
+                die(f"external Antigravity preflight refused: {exc}")
+            continue
         worker = external_address(launch.get("address"))
         if external_address(host.get("address")) != worker or host.get("route", {}).get(
             "cwd"
@@ -1886,12 +1957,13 @@ def verify_preflight_receipt(path: Path, *, for_init: bool = False) -> dict[str,
         ]
         if selected != expected_role and not (
             role in {"reviewer", "critic"}
+            and expected_role["model"] != "neon"
             and selected == fallback_role
             and selected["model"] in allowed
             and causes
         ):
             die("preflight receipt changed role routing without an authorized fallback")
-    expected = preflight_target_descriptors(effective_models(resolution), document["harness"])
+    expected = receipt_descriptors(resolution, document["harness"], external="external" in document)
     if sorted(descriptors, key=lambda row: json.dumps(row, sort_keys=True)) != expected:
         die("preflight receipt does not cover the current resolved role targets")
     if document["targets"] and len({target["probe_sha256"] for target in document["targets"]}) != 1:
