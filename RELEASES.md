@@ -1,10 +1,18 @@
 # Starter Releases
 
+## 1.13.1 — 2026-12-21
+
+Clarifies that formal verification is experimental and opt-in. Default setup and checks do not install or run a verifier. The example stays available as optional reading.
+
+Transfers:
+
+- **Experimental verification guidance:** `policies/build-gates.md` and `policies/test-suite-governance.md`; copying the workflow does not adopt a verifier or change a recipient’s checks.
+
 ## 1.13.0 — 2026-12-21
 
 Adds the universal `discipline` skill for evidence-led code and test audits, correction plans, and authorized fixes. It keeps proven defects separate from decisions about remedies, records changes to execution order without renumbering tranches, and reports single-finding tranches without duplicating the finding. Bare invocation remains read-only.
 
-Formal verification now has a first-class workflow for claims tied to the tools, artifacts, and assumptions that support them. The workflow distinguishes fresh proof from reused evidence and records the rationale and evidence for any test retirement. Primary workflows can also use separately launched Antigravity advice when its actual model, role, posture, and result satisfy the existing contract.
+Primary workflows can use separately launched Antigravity advice when its actual model, role, posture, and result satisfy the existing contract. An experimental formal verification workflow is available by explicit project opt-in.
 
 Minor release: introduces a new universal skill and formal verification workflow. No recipient is inferred upgraded, and no example package is published.
 

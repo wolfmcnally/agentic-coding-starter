@@ -1,4 +1,6 @@
-# Verify a Claim
+# Experimental Verification
+
+Formal verification is experimental and off by default. Starter and newly stamped projects run their ordinary checks without installing or running a verifier. Use this workflow only after an explicit project decision to opt in. The example below is a disposable exercise, not an adoption step.
 
 An encoder and decoder can agree with each other and still send the wrong bytes. Before removing a test, find out exactly what the stronger check can detect. This walkthrough uses a two-digit base-four codec. It checks all sixteen four-bit inputs against the actual source. No external verifier is required.
 
@@ -45,7 +47,7 @@ Run the executable counterexample and replay exercises from Starter.
 
 A sample for 1 first moves into a table. The table then gives way to the exhaustive check. Change the domain to 2 through 15 and the checker can still report success. Governance names both retirements and the changed specification. Restore coverage and append the assessments for the table and the original sample. The old evidence stays in place.
 
-## Adopt in a project
+## Opt in for a project
 
 1. Agree on a precise contract and its cheapest credible evidence. Inspect shared definitions and the versioned candidates in `policies/build-gates.md`. Qualify the actual tools on relevant platforms before asking the governing owner to adopt a combination. A project can continue using ordinary tests alone.
 2. Pin the owner's immutable decision, local lock and active inputs. Declare the claim, checker obligation, subject, bounds, assumptions, exclusions and trusted operations. Use the adapter and evidence contract in `policies/test-suite-governance.md`. A proof of translated code relies on the translation. A model needs independent evidence that it describes the implementation.

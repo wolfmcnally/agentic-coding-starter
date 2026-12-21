@@ -117,7 +117,7 @@ Recurring tools belong in committed development dependencies. Do not use ephemer
 
 ### Verification profiles v1
 
-As of 2026-12-18. Retrieved 2026-12-18. These are starting points for qualification. The upstream links identify the tools. No version, family decision, installation or production assurance follows from this catalog. Use the [verification contract](test-suite-governance.md#verification-claims) for adoption, local measurement, execution, exceptions and coordinated upgrades. A repository with no adopted claims runs the usual checks without verifier dependencies.
+As of 2026-12-18. Retrieved 2026-12-18. These are starting points for qualification. The upstream links identify the tools. No version, family decision, installation or production assurance follows from this catalog. Use the [verification contract](test-suite-governance.md#verification-claims) for adoption, local measurement, execution, exceptions and coordinated upgrades. Formal verification is experimental and opt-in. A repository with no adopted claims runs the usual checks without verifier dependencies.
 
 | Language and purpose | Candidate | Establish during qualification |
 |---|---|---|

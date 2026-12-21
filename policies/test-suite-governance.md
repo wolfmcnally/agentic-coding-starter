@@ -86,7 +86,7 @@ A `proof_retirement` may target only one currently active baseline or admitted p
 
 ## Verification claims
 
-Use this section only for a declared verifier. With none, keep ordinary setup and checks. No installation, extra tool probe, per-test annotation or recurring justification is due. Start with [Judging a proof](#judging-a-proof) and the [candidate profiles](build-gates.md#verification-profiles-v1). The following contract extends the existing command family, witness and replay paths.
+This workflow is experimental and off by default. Use it only after the project owner explicitly adopts a verifier and declares its claims. Stamping, teaching, learning, or copying the workflow does not itself enable it. With no adopted verifier, keep ordinary setup and checks: no verifier installation, extra probe, per-test annotation, or recurring justification is due. Start with [Judging a proof](#judging-a-proof) and the [candidate profiles](build-gates.md#verification-profiles-v1). The following contract extends the existing command family, witness and replay paths.
 
 ### Adopt one decision
 

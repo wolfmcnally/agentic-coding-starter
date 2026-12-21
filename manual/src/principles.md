@@ -12,7 +12,6 @@ A count, label or successful command is often a proxy for the property you care 
 
 Candidate-bound review answers whether the inspected implementation satisfies its contract. The full handoff gate answers whether the exact delivered tree passes its executable checks. Neither replaces human evaluation.
 
-A [worked codec example](verification.md) shows why an exhaustive round trip can replace some samples while an exact spelling test still catches a real defect.
 
 ## Keep progress monotonic
 
