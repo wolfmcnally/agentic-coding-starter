@@ -1,5 +1,19 @@
 # Starter Releases
 
+## 1.13.0 — 2026-12-21
+
+Adds the universal `discipline` skill for evidence-led code and test audits, correction plans, and authorized fixes. It keeps proven defects separate from decisions about remedies, records changes to execution order without renumbering tranches, and reports single-finding tranches without duplicating the finding. Bare invocation remains read-only.
+
+Formal verification now has a first-class workflow for claims tied to the tools, artifacts, and assumptions that support them. The workflow distinguishes fresh proof from reused evidence and records the rationale and evidence for any test retirement. Primary workflows can also use separately launched Antigravity advice when its actual model, role, posture, and result satisfy the existing contract.
+
+Minor release: introduces a new universal skill and formal verification workflow. No recipient is inferred upgraded, and no example package is published.
+
+Transfers:
+
+- **Engineering discipline:** `.claude/skills/discipline/` including all references, the `.agents/skills/discipline` directory symlink, the catalog entry, and the corresponding stamp, learn, teach, bootstrap, and manual guidance. Adoption alone does not authorize an audit or edits.
+- **Verification and evidence-based test retirement:** `lib/agentic_starter/verification.py`, `policies/test-suite-governance.md`, `policies/build-gates.md`, `briefs/test-suite-value-governance.md`, verification guides and kickoff resources, the associated test-governance helpers, `tests/test_verification.py`, and `tests/fixtures/verification/`. Preserve recipient-local proof scope, manifest, artifacts, measurements, and witness records.
+- **Externally launched Antigravity advice:** the affected kickoff roles and resources, `bin/kickoff-config`, `bin/kickoff-evidence`, `bin/check-receipt`, `lib/agentic_starter/workflow.py`, model and orchestration policies, and their targeted proofs. Preserve exact declared routes and independently observed posture; a synthetic run does not establish a live credential, provider route, or recipient adoption.
+
 ## 1.12.0 — 2026-12-17
 
 Prevents unbounded disk growth from test fixtures and retained qualification artifacts, adds fail-closed pruning commands, and carries the reconciled exact model-routing and declared Codex `persistent` effort support.

@@ -199,6 +199,7 @@ A project derived from this template contains the following **portable structure
       plain/SKILL.md       # Universal: the register for addressing the operator
       ask/SKILL.md         # Universal: operator-invoked inventory of open decisions
       refactor/SKILL.md    # Universal: behavior-preserving refactoring and simplification pass
+      discipline/        # Universal: audit, plan, and apply; includes SKILL.md and references/
       mutate/SKILL.md      # Universal: operator-invoked mutation survey of the tests
       docs/SKILL.md        # Universal: build, review and publish the product manual
       # stamp is NOT carried over — the new project doesn't need to stamp
@@ -233,6 +234,7 @@ A project derived from this template contains the following **portable structure
       plain
       ask
       refactor
+      discipline
       mutate
       # stamp is NOT mirrored here either — starter-only
 
@@ -300,6 +302,7 @@ These files encode the methodology itself, not any particular product. Copy them
 - `.claude/skills/plain/SKILL.md` (universal operator register; governs every message addressed to the operator)
 - `.claude/skills/ask/SKILL.md` (universal operator-invoked inventory of open decisions; never model-triggered)
 - `.claude/skills/refactor/SKILL.md` (universal behavior-preserving refactoring and simplification pass; reasoning in `briefs/refactoring-methodology.md`)
+- `.claude/skills/discipline/SKILL.md` and its `references/` (universal engineering discipline audit, planning, and authorized correction)
 - `.claude/skills/mutate/SKILL.md` (universal operator-invoked mutation survey; reasoning in `briefs/test-suite-value-governance.md`)
 - `.claude/skills/docs/SKILL.md` (universal product-manual build, preview and approved publication)
 - `.claude/settings.json` (portable harness defaults; `worktree.bgIsolation: none` disables implicit background worktrees without disabling explicit ones)
@@ -322,6 +325,7 @@ These files encode the methodology itself, not any particular product. Copy them
 - `.agents/skills/plain` (directory symlink → `../../.claude/skills/plain`)
 - `.agents/skills/ask` (directory symlink → `../../.claude/skills/ask`)
 - `.agents/skills/refactor` (directory symlink → `../../.claude/skills/refactor`)
+- `.agents/skills/discipline` (directory symlink → `../../.claude/skills/discipline`)
 - `.agents/skills/mutate` (directory symlink → `../../.claude/skills/mutate`)
 - `.agents/skills/docs` (directory symlink → `../../.claude/skills/docs`)
 - `AGENTS.md` symlink → `AGENTS.md`
@@ -465,6 +469,7 @@ Then create the empty directory shape:
 .claude/skills/plain/
 .claude/skills/ask/
 .claude/skills/refactor/
+.claude/skills/discipline/
 .claude/skills/mutate/
 .claude/skills/docs/
 .claude/agents/
@@ -525,6 +530,7 @@ Copy verbatim, then adapt project names and surface-specific build-gate commands
 - `.claude/skills/plain/SKILL.md`
 - `.claude/skills/ask/SKILL.md`
 - `.claude/skills/refactor/SKILL.md`
+- `.claude/skills/discipline/SKILL.md` with `references/`
 - `.claude/skills/mutate/SKILL.md`
 - `.claude/skills/docs/SKILL.md`
 - `.claude/settings.json`
@@ -533,7 +539,7 @@ Copy verbatim, then adapt project names and surface-specific build-gate commands
 - `.claude/agents/phase-coder.md`
 - `.claude/agents/code-critic.md`
 - `.codex/agents/*.toml`
-- `.agents/skills/{kickoff,methodology,rule-one,learn,teach,roles,sweep,sweep-planning,sweep-coding,demo,treatise,plain,ask,refactor,mutate,docs}` (directory symlinks → `../../.claude/skills/<name>`)
+- `.agents/skills/{kickoff,methodology,rule-one,learn,teach,roles,sweep,sweep-planning,sweep-coding,demo,treatise,plain,ask,refactor,discipline,mutate,docs}` (directory symlinks → `../../.claude/skills/<name>`)
 
 Port Rule One as one atomic methodology unit:
 
@@ -653,7 +659,7 @@ Before declaring the bootstrap complete, verify:
 - `bin/check-catalogs` accepts the initial definition/event graph with one queued selection and resolves every current-candidate internal Markdown link.
 - `log/entries/` is empty, its manifest declares zero imported history, and no flat root log exists.
 - `ls .claude/agents/` lists exactly the four canonical role files.
-- Each of `.claude/skills/{kickoff,methodology,rule-one,learn,teach,roles,sweep,sweep-planning,sweep-coding,demo,treatise,plain,ask,refactor,mutate,docs}/` contains `SKILL.md`, and each corresponding `.agents/skills/<name>` entry is a directory symlink to `../../.claude/skills/<name>`.
+- Each of `.claude/skills/{kickoff,methodology,rule-one,learn,teach,roles,sweep,sweep-planning,sweep-coding,demo,treatise,plain,ask,refactor,discipline,mutate,docs}/` contains `SKILL.md`, and each corresponding `.agents/skills/<name>` entry is a directory symlink to `../../.claude/skills/<name>`.
 - `briefs/rule-one-diagnostic-learning.md` exists alongside the Rule One skill.
 - `bin/lessons validate`, `bin/check-catalogs`, and their behavioral tests pass against the empty initial ledger and Phase 1 status table.
 - `bin/kickoff-config show` succeeds and `kickoff.yaml` contains valid `role_models`, `role_timeouts`, and `research_budgets` sections.
@@ -757,13 +763,14 @@ Bootstrap is complete when **all** of the following hold:
 [ ] .claude/skills/plain/SKILL.md exists (verbatim from template)
 [ ] .claude/skills/ask/SKILL.md exists (verbatim from template)
 [ ] .claude/skills/refactor/SKILL.md exists (verbatim from template)
+[ ] .claude/skills/discipline/SKILL.md and references/ exist (verbatim from template)
 [ ] .claude/skills/mutate/SKILL.md exists (verbatim from template)
 [ ] .claude/skills/docs/SKILL.md exists with its mirror and recipient-adapted manual/tooling
 [ ] .claude/skills/stamp/ does NOT exist (starter-only meta-skill)
 [ ] .claude/agents/{phase-planner,plan-reviewer,phase-coder,code-critic}.md
     exist, adapted for this project
 [ ] .codex/agents/*.toml mirrors exist
-[ ] .agents/skills/{kickoff,methodology,rule-one,learn,teach,roles,sweep,sweep-planning,sweep-coding,demo,treatise,plain,ask,refactor,mutate,docs} exist as directory
+[ ] .agents/skills/{kickoff,methodology,rule-one,learn,teach,roles,sweep,sweep-planning,sweep-coding,demo,treatise,plain,ask,refactor,discipline,mutate,docs} exist as directory
     symlinks to ../../.claude/skills/<name> (the canonical skill directory)
 [ ] .agents/skills/stamp does NOT exist (starter-only, must not propagate)
 [ ] .claude/settings.json sets worktree.bgIsolation to none while explicit

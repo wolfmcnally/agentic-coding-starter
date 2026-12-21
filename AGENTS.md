@@ -138,6 +138,7 @@ Every applicable policy binds.
 - [plain](.claude/skills/plain/SKILL.md)
 - [ask](.claude/skills/ask/SKILL.md)
 - [refactor](.claude/skills/refactor/SKILL.md)
+- [discipline](.claude/skills/discipline/SKILL.md)
 - [mutate](.claude/skills/mutate/SKILL.md)
 - [docs](.claude/skills/docs/SKILL.md)
 
@@ -148,7 +149,7 @@ Every applicable policy binds.
 - [phase-coder](.claude/agents/phase-coder.md)
 - [code-critic](.claude/agents/code-critic.md)
 
-`.claude/` is canonical. `.agents/skills/<name>` → `../../.claude/skills/<name>` exposes all resources. `.codex/agents/<role>.toml` is a thin canonical pointer with matching description. Edit canonical sources. Product phases use `kickoff`; methodology follows the routing rule below.
+Edit canonical sources in `.claude/`. `.agents/skills/<name>` symlinks to `../../.claude/skills/<name>`; `.codex/agents/<role>.toml` points to its matching-description agent. Product phases use `kickoff`; see the methodology rule below.
 
 ## Phase work and the `kickoff` skill
 
