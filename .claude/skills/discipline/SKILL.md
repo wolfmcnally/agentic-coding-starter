@@ -1,6 +1,6 @@
 ---
 name: discipline
-description: Audit a codebase, subsystem, path, diff, or test suite for consequential software engineering and test-suite antipatterns, plan bounded corrections, or apply and verify approved fixes. Use for explicit code-health, engineering discipline, design debt, unnecessary complexity, duplication, resource-waste, or test optimization reviews.
+description: Audit a codebase, subsystem, path, diff, or test suite for consequential software engineering and test-suite antipatterns, plan bounded corrections, or apply and verify approved fixes. Use for explicit code-health, engineering discipline, design debt, unnecessary complexity, duplication, non-idiomatic code, resource-waste, or test optimization reviews.
 ---
 
 # Engineering discipline
@@ -21,7 +21,7 @@ In Claude Code and Antigravity (AGY), use `/discipline`. In Codex, use `$discipl
 
 ## Audit
 
-1. Start with the named code, changed execution paths, or the subsystem's main entry points. For a whole repository, map modules and prioritize high-traffic paths, shared rules and APIs, and code that repeatedly causes defects or slows changes. Use [the antipattern lenses](references/lenses.md) to guide searches and test candidates, and [test optimization practices](references/testing.md) whenever tests or test harnesses are in scope. Focus on lenses relevant to each path. Report direct, sampled, and skipped coverage briefly.
+1. Start with the named code, changed execution paths, or the subsystem's main entry points. For a whole repository, map modules and prioritize high-traffic paths, shared rules and APIs, and code that repeatedly causes defects or slows changes. Use [the antipattern lenses](references/lenses.md)—including YAGNI, DRY, KISS, and idiomatic code—to guide searches and test candidates, and [test optimization practices](references/testing.md) whenever tests or test harnesses are in scope. Focus on lenses relevant to each path. Report direct, sampled, and skipped coverage briefly.
 2. Default to up to five concurrent read-only review workers. Use the user-specified limit when given, including higher limits and serial execution. Follow [the coordination procedure](references/parallel.md) for work partitioning, applicable limits, and serial fallback.
 3. For each candidate, locate the code and the relevant requirement, invariant, convention, caller, or workload. Trace the mechanism to a concrete consequence. Identify a plausible reason the current design is necessary and check it against the evidence. Search hits, complexity scores, import counts, duplicate text, and unreferenced symbols are leads. Check for false positives such as separate business rules, external callers, plugin entry points, and real compatibility constraints.
 4. Lead with the changes worth making. For each root cause, give its location, the concrete cost or failure, the smallest practical correction, and the check that would prove it. Call out uncertainty or risky changes where they affect the decision. Drop cosmetic findings, rejected candidates, and taxonomy labels that add no value. If nothing warrants a change, say so and give the coverage.
