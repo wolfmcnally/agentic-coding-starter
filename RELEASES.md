@@ -1,5 +1,16 @@
 # Starter Releases
 
+## 1.13.2 — 2026-12-27
+
+Refines Starter's constitution and `discipline` audit guidance with idiomatic-code, literate-clarity, and verified-code checks. `AGENTS.md` adds the **Literate clarity** architectural invariant (tightening four adjacent invariants within the 20480-byte root budget) so code favors domain vocabulary and idiomatic types first and uses concise prose only for non-obvious rationale, invariants, relationships, and proof arguments. The `discipline` skill adds **Non-idiomatic code** and **Unclear intent** as explicit antipattern lenses alongside YAGNI, DRY, and KISS, and extends **Defensive overengineering** with language-agnostic verified-code entailment, boundary/safety counterexample, and audit-by-default guardrails.
+
+Patch release: refinements to existing constitution and `discipline` audit guidance without a new capability or breaking change. No recipient is inferred upgraded, and no example package is published.
+
+Transfers:
+
+- **Literate clarity in the constitution:** the `Literate clarity` architectural invariant in `AGENTS.md`, adapted within the recipient's own root instruction budget.
+- **Discipline skill lens refinements:** `.claude/skills/discipline/SKILL.md` and `.claude/skills/discipline/references/lenses.md` (adding `Non-idiomatic code` and `Unclear intent`, and extending `Defensive overengineering` with verified-code guardrails). Travel together; preserve the recipient's `.agents/skills/discipline` symlink and existing workflow.
+
 ## 1.13.1 — 2026-12-21
 
 Clarifies that formal verification is experimental and opt-in. Default setup and checks do not install or run a verifier. The example stays available as optional reading.
