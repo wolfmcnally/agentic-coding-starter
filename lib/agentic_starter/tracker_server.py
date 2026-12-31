@@ -861,7 +861,7 @@ def main(argv: list[str] | None = None) -> int:
         prog="tracker",
         description="Local and Tailnet phase tracker projected from plan/.",
     )
-    parser.add_argument("--root", type=Path, default=Path("."))
+    parser.add_argument("--root", type=Path, default=None)
     sub = parser.add_subparsers(dest="command", required=True)
 
     start_cmd = sub.add_parser("start", help="Ensure the background tracker server is running")
@@ -900,7 +900,11 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     invoked_from = Path(os.environ.get("TRACKER_INVOKED_FROM") or Path.cwd())
     raw_root = getattr(args, "serve_root", None) or args.root
-    root = raw_root if raw_root.is_absolute() else (invoked_from / raw_root)
+    if raw_root is None:
+        default_root = os.environ.get("TRACKER_REPO_ROOT")
+        root = Path(default_root) if default_root else Path(__file__).resolve().parents[2]
+    else:
+        root = raw_root if raw_root.is_absolute() else (invoked_from / raw_root)
     root = root.resolve()
 
     try:

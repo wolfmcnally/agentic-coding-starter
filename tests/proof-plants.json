@@ -964,12 +964,12 @@
     }
   },
   "pytest:tests/test_tracker_server.py::test_port_persists_across_restarts_and_rebind_allocates_fresh_port": {
-    "defect": "load_or_create_port ignores persisted config and allocates a new port on every run",
-    "expect": "AssertionError: PERSISTED PORT DRIFTED",
+    "defect": "bin/tracker without --root resolves against caller CWD instead of the owning repository",
+    "expect": "AssertionError: TRACKER CLI WITHOUT --root RESOLVED WRONG REPO",
     "plant": {
       "path": "lib/agentic_starter/tracker_server.py",
-      "replace": "    if (\n        not rebind\n        and existing",
-      "with": "    if (\n        False\n        and existing"
+      "replace": "    parser.add_argument(\"--root\", type=Path, default=None)",
+      "with": "    parser.add_argument(\"--root\", type=Path, default=Path(\".\"))"
     }
   },
   "pytest:tests/test_tracker_server.py::test_tailnet_detection_and_bind_plan_never_bind_wildcard": {

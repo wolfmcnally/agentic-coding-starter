@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import subprocess
 import sys
 import time
 import urllib.request
@@ -85,6 +86,18 @@ def test_port_persists_across_restarts_and_rebind_allocates_fresh_port(
     assert rebound != first and tracker_server.PORT_MIN <= rebound <= tracker_server.PORT_MAX, (
         f"REBIND FAILED TO ALLOCATE FRESH PORT: {first} -> {rebound}"
     )
+
+    # Invoking bin/tracker from another CWD without --root must target the owning repository.
+    cli_status = subprocess.run(
+        [str(REPO_ROOT / "bin" / "tracker"), "status", "--json"],
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert cli_status.returncode == 0 and json.loads(cli_status.stdout)["root"] == str(
+        REPO_ROOT.resolve()
+    ), f"TRACKER CLI WITHOUT --root RESOLVED WRONG REPO: {cli_status.stdout}{cli_status.stderr}"
 
 
 def test_daemon_serves_snapshot_csp_live_refresh_and_stops_cleanly(

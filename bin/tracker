@@ -9,5 +9,6 @@ while [[ -L "$entrypoint_path" ]]; do
 done
 repo_root="$(cd "$(dirname "$entrypoint_path")/.." && pwd)"
 export PYTHONPATH="$repo_root/lib${PYTHONPATH:+:$PYTHONPATH}"
+export TRACKER_REPO_ROOT="$repo_root"
 export TRACKER_INVOKED_FROM="$PWD"
 exec "$repo_root/bin/python" -m agentic_starter.tracker_server "$@"
