@@ -182,6 +182,35 @@ def test_projection_derives_five_statuses_and_omits_deferred_and_complete_from_d
         and dag["mermaid_light"] != dag["mermaid_dark"]
     ), "MERMAID DAG EDGES OR THEME CLASSDEFS WRONG"
 
+    variants = dag["variants"]
+    assert (
+        variants["deferred"]["included_ids"]
+        == [
+            "beta-active-phase",
+            "gamma-ready-phase",
+            "delta-deferred-phase",
+            "epsilon-waiting-active",
+            "zeta-deferred-dependent",
+        ]
+        and "p_delta_deferred_phase --> p_zeta_deferred_dependent"
+        in variants["deferred"]["mermaid_light"]
+        and "alpha-done-phase" not in variants["deferred"]["mermaid_light"]
+    ), f"DEFERRED DAG VARIANT WRONG: {variants['deferred']}"
+    assert (
+        variants["complete"]["included_ids"]
+        == [
+            "alpha-done-phase",
+            "beta-active-phase",
+            "gamma-ready-phase",
+            "epsilon-waiting-active",
+        ]
+        and "p_alpha_done_phase --> p_beta_active_phase" in variants["complete"]["mermaid_light"]
+        and "delta-deferred-phase" not in variants["complete"]["mermaid_light"]
+    ), f"COMPLETE DAG VARIANT WRONG: {variants['complete']}"
+    assert len(variants["all"]["included_ids"]) == 6, (
+        f"ALL DAG VARIANT WRONG: {variants['all']['included_ids']}"
+    )
+
 
 def test_projection_escapes_html_and_mermaid_and_resolves_titles(
     tmp_path: Path,
@@ -274,4 +303,7 @@ def test_frontend_assets_have_no_external_urls_and_support_color_mode() -> None:
         and 'matchMedia("(prefers-color-scheme: dark)")' in app_js
         and 'removeAttribute("style")' not in app_js
         and 'getAttribute("data-id")' in app_js
-    ), "ADAPTIVE LIGHT/DARK COLOR MODE OR MERMAID V13 SVG STYLE PRESERVATION BROKEN"
+        and 'id="dag-show-deferred"' in index_html
+        and 'id="dag-show-complete"' in index_html
+        and "localStorage" in app_js
+    ), "ADAPTIVE LIGHT/DARK COLOR MODE, MERMAID V13 STYLE, OR DAG TOGGLES BROKEN"

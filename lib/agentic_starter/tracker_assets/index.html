@@ -34,12 +34,28 @@
           <h2>Dependency DAG</h2>
           <span id="dag-subtitle" class="section-meta">Active &amp; pending phases</span>
         </div>
-        <div class="dag-controls" role="toolbar" aria-label="Diagram zoom and pan controls">
-          <button id="dag-fit" class="btn" type="button" title="Fit diagram to viewport">Fit</button>
-          <button id="dag-reset" class="btn" type="button" title="Reset zoom to 100%">100%</button>
-          <button id="dag-zoom-out" class="btn btn-icon" type="button" aria-label="Zoom out" title="Zoom out">−</button>
-          <span id="dag-scale" class="scale-readout" aria-live="polite">100%</span>
-          <button id="dag-zoom-in" class="btn btn-icon" type="button" aria-label="Zoom in" title="Zoom in">+</button>
+        <div class="dag-toolbar-right">
+          <div class="dag-toggles" role="group" aria-label="Optional graph phases">
+            <label class="dag-switch" for="dag-show-deferred" title="Include deferred phases in the graph">
+              <input id="dag-show-deferred" type="checkbox" role="switch">
+              <span class="switch-track" aria-hidden="true"></span>
+              <span class="light light-deferred" aria-hidden="true"></span>
+              <span>Deferred</span>
+            </label>
+            <label class="dag-switch" for="dag-show-complete" title="Include complete phases in the graph">
+              <input id="dag-show-complete" type="checkbox" role="switch">
+              <span class="switch-track" aria-hidden="true"></span>
+              <span class="light light-complete" aria-hidden="true"></span>
+              <span>Complete</span>
+            </label>
+          </div>
+          <div class="dag-controls" role="toolbar" aria-label="Diagram zoom and pan controls">
+            <button id="dag-fit" class="btn" type="button" title="Fit diagram to viewport">Fit</button>
+            <button id="dag-reset" class="btn" type="button" title="Reset zoom to 100%">100%</button>
+            <button id="dag-zoom-out" class="btn btn-icon" type="button" aria-label="Zoom out" title="Zoom out">−</button>
+            <span id="dag-scale" class="scale-readout" aria-live="polite">100%</span>
+            <button id="dag-zoom-in" class="btn btn-icon" type="button" aria-label="Zoom in" title="Zoom in">+</button>
+          </div>
         </div>
       </div>
       <div id="dag-viewport" class="dag-viewport" tabindex="0" aria-label="Interactive Mermaid dependency graph. Drag to pan, scroll or pinch to zoom.">

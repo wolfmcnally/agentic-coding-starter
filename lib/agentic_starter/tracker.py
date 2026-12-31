@@ -32,11 +32,15 @@ MERMAID_CLASSDEFS = {
         "    classDef st_in_progress fill:#dbeafe,stroke:#2563eb,stroke-width:2px,color:#1e3a8a",
         "    classDef st_ready fill:#fef3c7,stroke:#d97706,stroke-width:2px,color:#78350f",
         "    classDef st_waiting fill:#fee2e2,stroke:#dc2626,stroke-width:2px,color:#7f1d1d",
+        "    classDef st_deferred fill:#f3e8ff,stroke:#9333ea,stroke-width:2px,color:#581c87",
+        "    classDef st_complete fill:#dcfce7,stroke:#16a34a,stroke-width:2px,color:#14532d",
     ),
     "dark": (
         "    classDef st_in_progress fill:#1e3a5f,stroke:#60a5fa,stroke-width:2px,color:#eff6ff",
         "    classDef st_ready fill:#52340b,stroke:#fbbf24,stroke-width:2px,color:#fef3c7",
         "    classDef st_waiting fill:#5b191d,stroke:#f87171,stroke-width:2px,color:#fee2e2",
+        "    classDef st_deferred fill:#3b1a59,stroke:#c084fc,stroke-width:2px,color:#f3e8ff",
+        "    classDef st_complete fill:#143a24,stroke:#4ade80,stroke-width:2px,color:#dcfce7",
     ),
 }
 
@@ -44,6 +48,8 @@ _STATUS_CLASS = {
     "in-progress": "st_in_progress",
     "ready": "st_ready",
     "waiting": "st_waiting",
+    "deferred": "st_deferred",
+    "complete": "st_complete",
 }
 
 _H1_RE = re.compile(r"^#\s+(.+?)\s*$", re.MULTILINE)
@@ -371,11 +377,12 @@ def derive_display_status(
     raise TrackerError(f"unsupported canonical phase state: {canonical}")
 
 
-def build_mermaid_dag(
+def _build_mermaid_variant(
     phases: list[dict[str, Any]],
+    allowed_statuses: frozenset[str],
 ) -> dict[str, Any]:
-    """Generate top-down Mermaid DAG sources for light and dark themes (active/pending only)."""
-    included = [p for p in phases if p["status"] in DAG_STATUSES]
+    """Generate one top-down Mermaid DAG variant for a chosen status subset."""
+    included = [p for p in phases if p["status"] in allowed_statuses]
     included_set = {p["id"] for p in included}
     node_map: dict[str, str] = {}
     lines: list[str] = ["flowchart TD"]
@@ -406,6 +413,20 @@ def build_mermaid_dag(
         "mermaid_light": mermaid_light if included else "",
         "mermaid_dark": mermaid_dark if included else "",
     }
+
+
+def build_mermaid_dag(
+    phases: list[dict[str, Any]],
+) -> dict[str, Any]:
+    """Generate the default active/pending DAG plus optional Deferred/Complete toggle variants."""
+    default = _build_mermaid_variant(phases, DAG_STATUSES)
+    variants = {
+        "active": default,
+        "deferred": _build_mermaid_variant(phases, DAG_STATUSES | {"deferred"}),
+        "complete": _build_mermaid_variant(phases, DAG_STATUSES | {"complete"}),
+        "all": _build_mermaid_variant(phases, DAG_STATUSES | {"deferred", "complete"}),
+    }
+    return {**default, "variants": variants}
 
 
 def project_plan(root: Path) -> dict[str, Any]:

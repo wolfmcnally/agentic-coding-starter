@@ -920,7 +920,7 @@
   },
   "pytest:tests/test_tracker.py::test_frontend_assets_have_no_external_urls_and_support_color_mode": {
     "defect": "app.js strips svg style attribute and deletes Mermaid v13 edge stroke CSS custom properties",
-    "expect": "AssertionError: ADAPTIVE LIGHT/DARK COLOR MODE OR MERMAID V13 SVG STYLE PRESERVATION BROKEN",
+    "expect": "AssertionError: ADAPTIVE LIGHT/DARK COLOR MODE, MERMAID V13 STYLE, OR DAG TOGGLES BROKEN",
     "plant": {
       "path": "lib/agentic_starter/tracker_assets/app.js",
       "replace": "svgEl.style.maxWidth = \"none\";",
@@ -937,12 +937,12 @@
     }
   },
   "pytest:tests/test_tracker.py::test_projection_derives_five_statuses_and_omits_deferred_and_complete_from_dag": {
-    "defect": "derive_display_status marks dependency-blocked phases as ready instead of waiting",
-    "expect": "AssertionError: WRONG STATUS COUNTS",
+    "defect": "build_mermaid_dag omits deferred phases from the deferred variant",
+    "expect": "AssertionError: DEFERRED DAG VARIANT WRONG",
     "plant": {
       "path": "lib/agentic_starter/tracker.py",
-      "replace": "        if all(heads[dep][\"state\"] == \"completed\" for dep in deps):",
-      "with": "        if True:"
+      "replace": "\"deferred\": _build_mermaid_variant(phases, DAG_STATUSES | {\"deferred\"}),",
+      "with": "\"deferred\": default,"
     }
   },
   "pytest:tests/test_tracker.py::test_projection_escapes_html_and_mermaid_and_resolves_titles": {

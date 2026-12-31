@@ -60,8 +60,8 @@ The tracker projects every phase definition in `plan/phases/` together with its 
 | In Progress | Blue | Folded event head is `in-progress`. | Yes |
 | Ready | Amber | Folded event head is `not-started` or `next`, and every phase listed in `depends_on` has folded state `completed` (including phases with no dependencies). | Yes |
 | Waiting | Red | Folded event head is `not-started` or `next`, and at least one phase listed in `depends_on` is not `completed` (always an actionable `in-progress`, `ready`, or `waiting` phase, since non-deferred phases cannot depend on `deferred` phases). | Yes |
-| Deferred | Purple | Folded event head is `deferred`. | No |
-| Complete | Green | Folded event head is `completed`. | No |
+| Deferred | Purple | Folded event head is `deferred`. | Off by default (optional graph switch) |
+| Complete | Green | Folded event head is `completed`. | Off by default (optional graph switch) |
 
 A phase whose folded canonical state is `next` displays as `ready` (amber) when its dependencies are satisfied and carries a subtle `next` (and owner, if assigned) pill in the task table and detail panel so operator queuing stays visible without introducing a sixth color. If a `next` phase somehow becomes blocked by an uncompleted dependency (for example after a graph edit), it derives as `waiting` (red) and surfaces a diagnostic warning.
 
@@ -91,7 +91,7 @@ Clicking a legend item toggles filtering on the task table below (with an active
 
 Directly below the legend sits a framed interactive Mermaid diagram container:
 
-- **Included nodes:** Only phases with derived status `in-progress` (blue), `ready` (amber), or `waiting` (red). **`deferred` and `complete` phases are omitted from the DAG.**
+- **Included nodes and optional switches:** By default, only phases with derived status `in-progress` (blue), `ready` (amber), or `waiting` (red) appear in the DAG. Two graph-level switches—**Deferred** (purple) and **Complete** (green), both off by default and persisted in browser `localStorage`—let the operator optionally include deferred and/or complete phases and their connecting dependency edges in the graph.
 - **Node content and styling:** Each node displays the phase's permanent ID (e.g., `starter-template-adoption`) styled to match its status color light (blue, amber, or red) with accessible text contrast and a hover tooltip showing the phase's short description.
 - **Edge direction and flow:** Generated as `flowchart TD` with directed edges from prerequisite to dependent (`upstream --> downstream`) for every `depends_on` edge whose endpoints are both present in the DAG. Because non-deferred phases cannot depend on `deferred` phases, every `waiting` node is structurally guaranteed to have at least one incoming edge from an actionable predecessor, and every root node (no incoming edges) in the DAG is always `in-progress` (blue) or `ready` (amber), flowing downward to `waiting` (red) phases below.
 - **Viewport controls and gestures:**
