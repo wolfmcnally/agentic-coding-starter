@@ -76,6 +76,7 @@ See also [universal skills](#universal-skills).
 - [Draft multi-operator collaboration](briefs/multi-operator-collaboration.md)
 - [Open-source release design](briefs/open-source-releases.md)
 - [Draft transfer management](briefs/transfer-management.md)
+- [Draft phase tracker design](briefs/phase-tracker.md)
 
 ## Policies catalog
 
