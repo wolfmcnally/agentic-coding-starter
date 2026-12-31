@@ -919,12 +919,12 @@
     }
   },
   "pytest:tests/test_tracker.py::test_frontend_assets_have_no_external_urls_and_support_color_mode": {
-    "defect": "app.css drops prefers-color-scheme dark media query",
-    "expect": "AssertionError: ADAPTIVE LIGHT/DARK COLOR MODE SUPPORT MISSING FROM FRONTEND ASSETS",
+    "defect": "app.js strips svg style attribute and deletes Mermaid v13 edge stroke CSS custom properties",
+    "expect": "AssertionError: ADAPTIVE LIGHT/DARK COLOR MODE OR MERMAID V13 SVG STYLE PRESERVATION BROKEN",
     "plant": {
-      "path": "lib/agentic_starter/tracker_assets/app.css",
-      "replace": "@media (prefers-color-scheme: dark)",
-      "with": "@media (prefers-color-scheme: none)"
+      "path": "lib/agentic_starter/tracker_assets/app.js",
+      "replace": "svgEl.style.maxWidth = \"none\";",
+      "with": "svgEl.removeAttribute(\"style\");"
     }
   },
   "pytest:tests/test_tracker.py::test_mermaid_asset_cache_refuses_sha256_mismatch_and_caches_valid_bundle": {

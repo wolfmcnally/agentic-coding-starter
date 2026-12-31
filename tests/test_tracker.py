@@ -266,4 +266,6 @@ def test_frontend_assets_have_no_external_urls_and_support_color_mode() -> None:
         'name="color-scheme" content="light dark"' in index_html
         and "@media (prefers-color-scheme: dark)" in app_css
         and 'matchMedia("(prefers-color-scheme: dark)")' in app_js
-    ), "ADAPTIVE LIGHT/DARK COLOR MODE SUPPORT MISSING FROM FRONTEND ASSETS"
+        and 'removeAttribute("style")' not in app_js
+        and 'getAttribute("data-id")' in app_js
+    ), "ADAPTIVE LIGHT/DARK COLOR MODE OR MERMAID V13 SVG STYLE PRESERVATION BROKEN"
