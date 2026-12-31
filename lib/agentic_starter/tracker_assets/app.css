@@ -534,12 +534,6 @@ body {
   border-color: var(--light-waiting);
 }
 
-.badge-deferred {
-  background: var(--light-deferred-bg);
-  color: var(--light-deferred-text);
-  border-color: var(--light-deferred);
-}
-
 .badge-meta {
   background: var(--surface-alt);
   color: var(--text-muted);

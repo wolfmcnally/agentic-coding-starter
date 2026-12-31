@@ -280,6 +280,11 @@ def fold(phases: dict[str, dict[str, Any]], events: list[dict[str, Any]]) -> dic
                 all(heads[d]["state"] == "completed" for d in phases[identifier]["depends_on"]),
                 "work precedes completed dependencies",
             )
+        if heads[identifier]["state"] != "deferred":
+            require(
+                all(heads[d]["state"] != "deferred" for d in phases[identifier]["depends_on"]),
+                "non-deferred phase depends on deferred phase",
+            )
         for event in [e for e in events if e["phase"] == identifier]:
             if event["previous"] is not None and event["state"] == "completed":
                 require(

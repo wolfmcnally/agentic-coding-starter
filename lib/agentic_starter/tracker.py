@@ -451,10 +451,6 @@ def project_plan(root: Path) -> dict[str, Any]:
             }
             for dep in meta["depends_on"]
         ]
-        incomplete_deps = [d for d in deps if d["canonical_state"] != "completed"]
-        blocked_only_by_deferred = bool(incomplete_deps) and all(
-            d["canonical_state"] == "deferred" for d in incomplete_deps
-        )
         phase_rows.append(
             {
                 "id": pid,
@@ -472,7 +468,6 @@ def project_plan(root: Path) -> dict[str, Any]:
                 "depends_on": list(meta["depends_on"]),
                 "dependencies": deps,
                 "informs": list(meta.get("informs", [])),
-                "blocked_only_by_deferred": blocked_only_by_deferred,
                 "sections": parse_phase_sections(body),
             }
         )

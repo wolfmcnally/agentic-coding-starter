@@ -107,23 +107,23 @@ def test_daemon_serves_snapshot_csp_live_refresh_and_stops_cleanly(
 
         with urllib.request.urlopen(base + "api/snapshot", timeout=3) as resp:
             before = json.loads(resp.read().decode("utf-8"))
-        assert before["counts"]["deferred"] == 1 and before["counts"]["waiting"] == 2, (
+        assert before["counts"]["deferred"] == 2 and before["counts"]["waiting"] == 1, (
             f"INITIAL SNAPSHOT COUNTS WRONG: {before['counts']}"
         )
 
-        # Mutate plan/ via multioperator.event and confirm live tracker refresh.
+        # Mutate plan/ via multioperator.event (defer downstream leaf) and confirm live refresh.
         heads = multioperator.validate(root)["heads"]
         multioperator.event(
             root,
             {
                 "id": "f" * 32,
-                "phase": "gamma-ready-phase",
-                "previous": heads["gamma-ready-phase"]["id"],
-                "from": "next",
+                "phase": "epsilon-waiting-active",
+                "previous": heads["epsilon-waiting-active"]["id"],
+                "from": "not-started",
                 "state": "deferred",
                 "owner": None,
                 "writer": "op",
-                "reason": "Deferred during live tracker test",
+                "reason": "Deferred leaf during live tracker test",
             },
         )
 
@@ -138,9 +138,9 @@ def test_daemon_serves_snapshot_csp_live_refresh_and_stops_cleanly(
 
         assert (
             after["revision"] != before["revision"]
-            and after["counts"]["deferred"] == 2
-            and after["counts"]["ready"] == 0
-            and "gamma-ready-phase" not in after["dag"]["included_ids"]
+            and after["counts"]["deferred"] == 3
+            and after["counts"]["waiting"] == 0
+            and "epsilon-waiting-active" not in after["dag"]["included_ids"]
         ), f"LIVE REFRESH DID NOT REFLECT PLAN MUTATION: {after['counts']}"
 
         stopped = tracker_server.stop_daemon(root)

@@ -594,12 +594,12 @@
     }
   },
   "pytest:tests/test_multioperator.py::test_deferred_lifecycle_transitions_and_selection_exclusion": {
-    "defect": "select_phase accepts deferred phases instead of refusing them",
-    "expect": "AssertionError: DEFERRED PHASE OR ITS DEPENDENT WAS ALLOWED BY SELECT",
+    "defect": "fold() permits non-deferred phases to depend on deferred phases",
+    "expect": "AssertionError: DEFERRED UPSTREAM ALLOWED WITH NON-DEFERRED DEPENDENT",
     "plant": {
       "path": "lib/agentic_starter/multioperator.py",
-      "replace": "    require(head[\"state\"] != \"deferred\", \"selected phase is deferred\")",
-      "with": "    pass"
+      "replace": "        if heads[identifier][\"state\"] != \"deferred\":",
+      "with": "        if False and heads[identifier][\"state\"] != \"deferred\":"
     }
   },
   "pytest:tests/test_multioperator.py::test_methodology_close_cannot_bypass_the_lessons_contract": {

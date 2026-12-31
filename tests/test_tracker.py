@@ -88,11 +88,11 @@ def _seed_synthetic_repo(root: Path, *, with_kickoff_titles: bool = False) -> Pa
             None,
         ),
         (
-            "zeta-waiting-deferred",
-            "Waits only on deferred",
+            "zeta-deferred-dependent",
+            "Deferred downstream of deferred",
             "6",
             ["delta-deferred-phase"],
-            "not-started",
+            "deferred",
             None,
             None,
         ),
@@ -141,8 +141,8 @@ def test_projection_derives_five_statuses_and_omits_deferred_and_complete_from_d
     assert snap["counts"] == {
         "in-progress": 1,
         "ready": 1,
-        "waiting": 2,
-        "deferred": 1,
+        "waiting": 1,
+        "deferred": 2,
         "complete": 1,
         "total": 6,
     }, f"WRONG STATUS COUNTS: {snap['counts']}"
@@ -155,24 +155,30 @@ def test_projection_derives_five_statuses_and_omits_deferred_and_complete_from_d
         and by_id["gamma-ready-phase"]["is_next"] is True
         and by_id["delta-deferred-phase"]["status"] == "deferred"
         and by_id["epsilon-waiting-active"]["status"] == "waiting"
-        and by_id["epsilon-waiting-active"]["blocked_only_by_deferred"] is False
-        and by_id["zeta-waiting-deferred"]["status"] == "waiting"
-        and by_id["zeta-waiting-deferred"]["blocked_only_by_deferred"] is True
-    ), "DERIVED STATUSES OR DEFERRED-BLOCKER FLAGS WRONG"
+        and by_id["zeta-deferred-dependent"]["status"] == "deferred"
+    ), "DERIVED STATUSES WRONG"
 
     dag = snap["dag"]
     assert dag["included_ids"] == [
         "beta-active-phase",
         "gamma-ready-phase",
         "epsilon-waiting-active",
-        "zeta-waiting-deferred",
     ], f"DAG INCLUDED DEFERRED OR COMPLETE PHASES: {dag['included_ids']}"
+    # Every DAG node with no in-DAG predecessor must be in-progress or ready (never waiting).
+    included_set = set(dag["included_ids"])
+    for pid in dag["included_ids"]:
+        in_dag_deps = [d for d in by_id[pid]["depends_on"] if d in included_set]
+        if not in_dag_deps:
+            assert by_id[pid]["status"] in {"in-progress", "ready"}, (
+                f"WAITING NODE WITHOUT ACTIONABLE PREDECESSOR: {pid}"
+            )
     assert dag["edge_count"] == 2, f"UNEXPECTED DAG EDGE COUNT: {dag['edge_count']}"
     assert (
         "p_beta_active_phase --> p_epsilon_waiting_active" in dag["mermaid_light"]
         and "p_gamma_ready_phase --> p_epsilon_waiting_active" in dag["mermaid_light"]
         and "alpha-done-phase" not in dag["mermaid_light"]
         and "delta-deferred-phase" not in dag["mermaid_light"]
+        and "zeta-deferred-dependent" not in dag["mermaid_light"]
         and dag["mermaid_light"] != dag["mermaid_dark"]
     ), "MERMAID DAG EDGES OR THEME CLASSDEFS WRONG"
 

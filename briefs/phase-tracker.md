@@ -28,7 +28,7 @@ All five foundational design calls below were ratified by the operator on 2026-1
 | Tailnet exposure | Bind directly to the machine's Tailscale IP alongside loopback (`127.0.0.1`), advertising `http://<tailscale-host>:<port>/` (with Tailscale IP fallback). | Zero host config mutation, no `tailscale serve` state to leak, zero Funnel or LAN (`0.0.0.0`) exposure, traffic encrypted over WireGuard, and endpoint disappears immediately when the server stops. |
 | Server lifecycle | Auto-started per-project background server kept alive across sessions and refreshed automatically whenever methodology tools change `plan/`. | Immediately reachable from other devices without holding a terminal open or installing OS-level service files (`launchd`/`systemd`); recovers cleanly on the next tool invocation after reboot. |
 | `deferred` status | First-class lifecycle state in `plan/events/` alongside `not-started`, `next`, `in-progress`, and `completed`. | Preserves one authoritative append-only ledger, makes deferral/un-deferral auditable, and lets phase selection skip deferred work automatically. |
-| `ready` vs. `waiting` | Derived from the dependency graph: unstarted (`not-started` or `next`) with all `depends_on` completed is `ready`; unstarted with any incomplete or deferred dependency is `waiting`. | Keeps the DAG truthful without adding manual status flips when an upstream phase completes, while still surfacing `next` selection badges in the UI. |
+| `ready` vs. `waiting` | Derived from the dependency graph: unstarted (`not-started` or `next`) with all `depends_on` completed is `ready`; unstarted with any incomplete actionable dependency is `waiting`. | Keeps the DAG truthful without adding manual status flips when an upstream phase completes, while still surfacing `next` selection badges in the UI. |
 | Mermaid.js delivery | Cache one pinned, SHA-256-verified Mermaid.js bundle into ignored `.kickoff/tracker/assets/` on setup or first run, paired with built-in vanilla JS pan/zoom/pinch/fit. | Works fully offline and across Tailnet devices without committing a multi-megabyte minified JS bundle into every derived repository. |
 
 ## 3. Canonical state model and derived tracker statuses
@@ -48,7 +48,7 @@ Allowed state transitions become:
 Selection and validation behavior for `deferred`:
 
 - `multioperator select` automatically skips `deferred` phases when choosing next work and refuses `--phase <id>` targeting a `deferred` phase until an explicit un-deferral event returns it to `not-started` or `next`.
-- Any unstarted phase whose `depends_on` list includes a `deferred` phase is dependency-blocked and cannot be selected until its prerequisite is un-deferred and completed.
+- **No non-deferred phase may depend on a `deferred` phase.** `multioperator` structurally refuses deferring a phase while any non-deferred phase still depends on it (defer downstream dependents first or remove the dependency), refuses adding a non-deferred phase that depends on a `deferred` phase, and refuses un-deferring a dependent while its prerequisite remains `deferred`. Consequently, every `waiting` phase always has at least one actionable predecessor, and every root node in the tracker DAG is always `in-progress` or `ready`.
 - `multioperator validate` and catalog/ledger checks enforce the updated transition graph and verify that `deferred` events carry a writer and non-empty reason.
 
 ### Deriving the five tracker display states
@@ -59,7 +59,7 @@ The tracker projects every phase definition in `plan/phases/` together with its 
 |---|---|---|---|
 | In Progress | Blue | Folded event head is `in-progress`. | Yes |
 | Ready | Amber | Folded event head is `not-started` or `next`, and every phase listed in `depends_on` has folded state `completed` (including phases with no dependencies). | Yes |
-| Waiting | Red | Folded event head is `not-started` or `next`, and at least one phase listed in `depends_on` is not `completed` (whether `in-progress`, `ready`, `waiting`, or `deferred`). | Yes |
+| Waiting | Red | Folded event head is `not-started` or `next`, and at least one phase listed in `depends_on` is not `completed` (always an actionable `in-progress`, `ready`, or `waiting` phase, since non-deferred phases cannot depend on `deferred` phases). | Yes |
 | Deferred | Purple | Folded event head is `deferred`. | No |
 | Complete | Green | Folded event head is `completed`. | No |
 
@@ -93,7 +93,7 @@ Directly below the legend sits a framed interactive Mermaid diagram container:
 
 - **Included nodes:** Only phases with derived status `in-progress` (blue), `ready` (amber), or `waiting` (red). **`deferred` and `complete` phases are omitted from the DAG.**
 - **Node content and styling:** Each node displays the phase's permanent ID (e.g., `starter-template-adoption`) styled to match its status color light (blue, amber, or red) with accessible text contrast and a hover tooltip showing the phase's short description.
-- **Edge direction and flow:** Generated as `flowchart TD` with directed edges from prerequisite to dependent (`upstream --> downstream`) for every `depends_on` edge whose endpoints are both present in the DAG. Because `in-progress` and `ready` phases have no uncompleted prerequisites inside the DAG, they anchor naturally at the top and flow downward to `waiting` phases below. If a `waiting` phase is blocked exclusively by a `deferred` prerequisite (which is excluded from the DAG), it appears as a red node with a subtle visual indicator or tooltip noting its deferred blocker.
+- **Edge direction and flow:** Generated as `flowchart TD` with directed edges from prerequisite to dependent (`upstream --> downstream`) for every `depends_on` edge whose endpoints are both present in the DAG. Because non-deferred phases cannot depend on `deferred` phases, every `waiting` node is structurally guaranteed to have at least one incoming edge from an actionable predecessor, and every root node (no incoming edges) in the DAG is always `in-progress` (blue) or `ready` (amber), flowing downward to `waiting` (red) phases below.
 - **Viewport controls and gestures:**
   - Toolbar buttons for **Fit** (scales and centers the full DAG inside the viewport), **100% / Reset**, **Zoom In (`+`)**, **Zoom Out (`-`)**, and a live scale percentage readout.
   - **Scroll-to-zoom** via mouse wheel or trackpad, anchored to the pointer position.

@@ -1733,11 +1733,11 @@ def test_deferred_lifecycle_transitions_and_selection_exclusion(
     tmp_path: Path, source: Path
 ) -> None:
     """Deferred is a first-class lifecycle state: active or unstarted phases can defer,
-    deferred phases can un-defer, completed stays terminal, and selection refuses both
-    deferred phases and phases blocked by a deferred dependency.
+    deferred phases can un-defer, completed stays terminal, non-deferred phases cannot
+    depend on deferred phases, and selection refuses deferred phases.
     """
     target = convert(tmp_path, source, MAPPING, **checkpoint())
-    # Add a downstream phase depending on second-work-package so we can test dependency blocking.
+    # Add a downstream phase depending on second-work-package so we can test dependency rules.
     downstream_doc = tmp_path / "downstream.md"
     downstream_doc.write_text(
         "---\n"
@@ -1760,7 +1760,39 @@ def test_deferred_lifecycle_transitions_and_selection_exclusion(
         ev_file.write_text(json.dumps(payload))
         return run("event", "--root", target, "--file", ev_file)
 
-    # Defer unstarted/next second-work-package.
+    # Deferring second-work-package while non-deferred third-work-package depends on it must fail.
+    defer_upstream_early = post_event(
+        {
+            "id": "9" * 32,
+            "phase": "second-work-package",
+            "previous": heads["second-work-package"]["id"],
+            "from": heads["second-work-package"]["state"],
+            "state": "deferred",
+            "owner": None,
+            "writer": "op",
+            "reason": "Must fail while downstream is non-deferred",
+        }
+    )
+    assert (
+        defer_upstream_early.returncode == 2
+        and "non-deferred phase depends on deferred phase" in defer_upstream_early.stderr
+    ), "DEFERRED UPSTREAM ALLOWED WITH NON-DEFERRED DEPENDENT: " + defer_upstream_early.stderr
+
+    # Defer downstream third-work-package first, then upstream second-work-package succeeds.
+    defer_third = post_event(
+        {
+            "id": "e" * 32,
+            "phase": "third-work-package",
+            "previous": heads["third-work-package"]["id"],
+            "from": heads["third-work-package"]["state"],
+            "state": "deferred",
+            "owner": None,
+            "writer": "op",
+            "reason": "Deferred downstream branch",
+        }
+    )
+    assert defer_third.returncode == 0, "DEFER DOWNSTREAM FAILED: " + defer_third.stderr
+
     defer_second = post_event(
         {
             "id": "a" * 32,
@@ -1770,24 +1802,36 @@ def test_deferred_lifecycle_transitions_and_selection_exclusion(
             "state": "deferred",
             "owner": None,
             "writer": "op",
-            "reason": "Postponed by operator",
+            "reason": "Postponed after downstream deferred",
         }
     )
     assert defer_second.returncode == 0, "DEFER FROM UNSTARTED FAILED: " + defer_second.stderr
 
-    # Selection must refuse both the deferred phase and its dependent.
+    # Selection must refuse deferred phases.
     sel_deferred = run(
         "select", "--root", target, "--owner", "op", "--phase", "second-work-package"
     )
-    sel_blocked = run("select", "--root", target, "--owner", "op", "--phase", "third-work-package")
-    assert (
-        sel_deferred.returncode == 2
-        and "deferred" in sel_deferred.stderr
-        and sel_blocked.returncode == 2
-        and "incomplete dependencies" in sel_blocked.stderr
-    ), "DEFERRED PHASE OR ITS DEPENDENT WAS ALLOWED BY SELECT: " + (
-        sel_deferred.stderr + sel_blocked.stderr
+    assert sel_deferred.returncode == 2 and "deferred" in sel_deferred.stderr, (
+        "DEFERRED PHASE WAS ALLOWED BY SELECT: " + sel_deferred.stderr
     )
+
+    # Un-deferring downstream while upstream is still deferred must be refused.
+    undefer_third_early = post_event(
+        {
+            "id": "f" * 32,
+            "phase": "third-work-package",
+            "previous": "e" * 32,
+            "from": "deferred",
+            "state": "not-started",
+            "owner": None,
+            "writer": "op",
+            "reason": "Must fail while upstream is deferred",
+        }
+    )
+    assert (
+        undefer_third_early.returncode == 2
+        and "non-deferred phase depends on deferred phase" in undefer_third_early.stderr
+    ), "UN-DEFER OF DEPENDENT ALLOWED WHILE UPSTREAM DEFERRED: " + undefer_third_early.stderr
 
     # Completed phase cannot transition to deferred.
     defer_done = post_event(
@@ -1820,7 +1864,7 @@ def test_deferred_lifecycle_transitions_and_selection_exclusion(
     )
     assert defer_active.returncode == 0, "DEFER FROM IN-PROGRESS FAILED: " + defer_active.stderr
 
-    # Un-deferring second-work-package returns it to not-started cleanly.
+    # Un-deferring upstream first, then downstream, succeeds cleanly.
     undefer_second = post_event(
         {
             "id": "d" * 32,
@@ -1830,12 +1874,26 @@ def test_deferred_lifecycle_transitions_and_selection_exclusion(
             "state": "not-started",
             "owner": None,
             "writer": "op",
-            "reason": "Re-activated",
+            "reason": "Re-activated upstream",
         }
     )
-    assert undefer_second.returncode == 0, "UN-DEFER FAILED: " + undefer_second.stderr
+    assert undefer_second.returncode == 0, "UN-DEFER UPSTREAM FAILED: " + undefer_second.stderr
+    undefer_third = post_event(
+        {
+            "id": "1" * 32,
+            "phase": "third-work-package",
+            "previous": "e" * 32,
+            "from": "deferred",
+            "state": "not-started",
+            "owner": None,
+            "writer": "op",
+            "reason": "Re-activated downstream",
+        }
+    )
+    assert undefer_third.returncode == 0, "UN-DEFER DOWNSTREAM FAILED: " + undefer_third.stderr
     final_heads = json.loads(run("status", "--root", target).stdout)["heads"]
     assert (
         final_heads["second-work-package"]["state"] == "not-started"
+        and final_heads["third-work-package"]["state"] == "not-started"
         and final_heads["parent-work-package"]["state"] == "deferred"
     ), "FINAL DEFERRED/UNDEFERRED STATES WRONG"
