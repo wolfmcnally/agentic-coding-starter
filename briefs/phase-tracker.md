@@ -67,7 +67,7 @@ A phase whose folded canonical state is `next` displays as `ready` (amber) when 
 
 ## 4. Page structure and interaction design
 
-The tracker renders a single responsive, mobile-friendly HTML page served by the local HTTP server, structured top-to-bottom as follows:
+The tracker renders a single responsive, mobile-friendly HTML page served by the local HTTP server. It adapts automatically to the user's preferred color mode (`prefers-color-scheme: light` and `prefers-color-scheme: dark`, with `color-scheme: light dark` and semantic CSS custom properties) across all page surfaces, typography, status lights, and table rows, and listens for live OS/browser theme changes (`matchMedia('(prefers-color-scheme: dark)')`) to re-render the Mermaid DAG in matching light or dark styling with accessible contrast while preserving the current pan/zoom transform. The page is structured top-to-bottom as follows:
 
 ### 4.1 Header and project identity
 
@@ -201,6 +201,7 @@ Adding the tracker to Starter is methodology work routed through Starter's prima
 
 - Select and pin an exact Mermaid.js release (`mermaid-pin.json` with exact SHA-256 digest and license pin under `docs/`), and implement the hash-verified downloader (`setup-assets`) writing atomically into `.kickoff/tracker/assets/`.
 - Author `lib/agentic_starter/tracker_assets/index.html`, `app.css`, and `app.js` implementing:
+  - Automatic light/dark color-mode adaptation (`prefers-color-scheme`, `color-scheme: light dark`, high-contrast theme tokens for all five status colors, and live Mermaid theme re-rendering on system theme changes).
   - Header with short title, full title, and full filesystem path.
   - Five-status color legend with counts and interactive table filtering.
   - Mermaid DAG rendering with Fit, 100%, `+`/`-`, scale readout, pointer-anchored scroll zoom, two-finger touch & trackpad pinch zoom, drag pan, node-to-row jump, and offline/empty-plan fallback.
@@ -228,7 +229,7 @@ Adding the tracker to Starter is methodology work routed through Starter's prima
 - Amend the phase-status policy for the `deferred` lifecycle state and author a dedicated tracker policy (or section) defining the single-source-of-truth contract, active-by-default behavior, private Tailnet-IP bind boundary, and test/CI isolation.
 - Update `bin/README.md`, `AGENTS.md` (staying within the 20,480-byte root budget), `stamp`, `teach`, `learn`, `briefs/agentic-bootstrap.md`, and `manual/` chapters so stamped and taught projects receive the tracker automatically with their own `short_title` and `full_title` seeded.
 - Admit all new proofs through `./bin/test-governance admit` with planted defects, run `./bin/check-anonymization.sh`, and qualify the complete tree with bare `./bin/check all`.
-- Perform operator visual and perceptual acceptance (human-only): inspect the rendered tracker on desktop and on a second Tailnet device (phone or tablet), exercising fit, zoom, pinch, drag-pan, row expand/collapse, legend filtering, and live reload across a real `multioperator` state change.
+- Perform operator visual and perceptual acceptance (human-only): inspect the rendered tracker in both light and dark color modes on desktop and on a second Tailnet device (phone or tablet), exercising fit, zoom, pinch, drag-pan, row expand/collapse, legend filtering, and live reload across a real `multioperator` state change.
 
 ## 8. Open details to settle at implementation time
 
