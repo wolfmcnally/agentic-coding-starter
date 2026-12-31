@@ -29,6 +29,12 @@ Repository wrappers own runtime selection and checks. Run commands from the chec
 | `./bin/lessons candidates` | Reports lessons ready for operator consideration. |
 | `./bin/install-hooks` | Opts the checkout into the tracked Git hooks. |
 | `./bin/check-hooks-installed` | Distinguishes not opted in from a broken hook installation. |
+| `./bin/tracker start` | Starts the background phase tracker on its persisted unoccupied high port and prints its Tailnet and loopback URLs. |
+| `./bin/tracker status` | Reports tracker running state, port, bound URLs, derived phase counts, and local Mermaid cache status. |
+| `./bin/tracker open` | Ensures the phase tracker is running and opens its primary URL in the browser. |
+| `./bin/tracker stop` | Verifies the checkout's daemon PID and stops the phase tracker cleanly. |
+| `./bin/tracker rebind` | Picks and persists a fresh unoccupied high port and restarts the phase tracker. |
+| `./bin/tracker setup-assets` | Downloads and SHA-256-verifies the pinned offline Mermaid.js bundle into ignored `.kickoff/tracker/assets/`. |
 
 `bin/README.md` in the source repository is the complete deterministic-command catalog. Use a command's `--help` before selecting a less common operation.
 
@@ -39,3 +45,7 @@ Repository wrappers own runtime selection and checks. Run commands from the chec
 ## Documentation pins
 
 `documentation.toml` selects mdBook 0.4.50 and mdbook-admonish 1.19.0. Setup uses exact versions and Cargo's locked dependency graph. It leaves global tools unchanged. Missing Rust/Cargo is reported as a prerequisite rather than silently installing a global toolchain.
+
+## Phase tracker
+
+`./bin/tracker` is active by default and projects `plan/` read-only into an adaptive light/dark browser view. On first run for a checkout it selects and persists an unoccupied high port under ignored `.kickoff/tracker/config.json`, caches a pinned SHA-256-verified Mermaid 13.0.0 bundle under `.kickoff/tracker/assets/`, and starts a detached background daemon that refreshes live whenever `multioperator` updates `plan/`. When Tailscale is running, the server binds strictly to loopback (`127.0.0.1`) and the host's private Tailscale IP(s), serving over WireGuard without `tailscale serve`, Funnel, or wildcard (`0.0.0.0`/`::`) listeners. Set `tracker.mode: loopback` or `tracker.mode: disabled` in `kickoff.yaml` (or `AGENTIC_STARTER_TRACKER=off`) to restrict or disable it.

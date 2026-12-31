@@ -162,6 +162,7 @@ These are the other commands most users will reach for:
 | `/sweep` | Reviews accumulated policies, briefs, skills, and lessons for maintenance. |
 | `/ask` | Collects every open decision the agent is holding and asks you all of them at once, with a recommended answer first. |
 | `/refactor` | Cleans up code without changing what it does: applies small local improvements, proposes larger ones, and hands off anything that needs a phase. |
+| `/discipline` | Audits code or tests for consequential engineering antipatterns (YAGNI, DRY, KISS, non-idiomatic code, unclear intent, defensive overengineering), plans bounded fixes, or applies approved corrections. |
 | `/mutate` | Plants small faults in a copy of your changed code and reports which ones the tests miss. It runs only when you ask, because it is slow. |
 
 `learn`, `teach`, and `sweep` present their judgments and wait for approval before changing the affected repository. You normally do not invoke Rule One yourself. When work fails or an assumption is corrected, the agent diagnoses what happened and saves any reusable lesson.
@@ -178,7 +179,7 @@ The [project guidance](AGENTS.md#project-specific-skills) lists the full skill s
 | `plan/` | Permanent phase definitions and append-only state/owner events, with handwritten discovery context. |
 | `project/` | The example deliverable in this repository; a stamped project adapts this to its real software. |
 | `.claude/skills/` | Canonical skill definitions used by the supported harnesses. |
-| `bin/` | Repeatable setup, test, validation, and methodology commands. |
+| `bin/` | Repeatable setup, test, validation, live phase tracker (`./bin/tracker`), and methodology commands. |
 | `log/entries/` | Immutable activity entries; render an ignored local reading view with `bin/multioperator render`. |
 | `AGENTS.md` | Regular primary constitution and complete catalogs for coding agents; no top-level CLAUDE alias. |
 

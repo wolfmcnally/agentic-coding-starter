@@ -17,6 +17,10 @@ Candidate-bound review answers whether the inspected implementation satisfies it
 
 Hold authorized scope fixed. Implement unblocked work and defer tangents explicitly. Prefer a deterministic script for exact repeatable work and contextual judgment for decisions. Introduce an abstraction for a present use, rather than for an imagined future consumer.
 
+## Write for human and agent understanding
+
+Taking cues from literate clarity, express intent first through domain vocabulary and idiomatic types, and reserve concise prose for non-obvious rationale, invariants, relationships, and proof arguments. Avoid redundant narration, comment quotas, and hand-rolled substitutes where native language idioms make invalid states impossible.
+
 ## Learn from surprises
 
 Rule One starts with the observed divergence and diagnoses before prescribing a rule. Separate containment, correction and prevention. Persist a reusable lesson at the narrowest existing cross-harness authority; keep unsettled learning provisional. The operator decides when lessons graduate into rules.
