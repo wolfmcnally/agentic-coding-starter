@@ -96,7 +96,7 @@ Directly below the legend sits a framed interactive Mermaid diagram container:
 - **Edge direction and flow:** Generated as `flowchart TD` with directed edges from prerequisite to dependent (`upstream --> downstream`) for every `depends_on` edge whose endpoints are both present in the DAG. Because non-deferred phases cannot depend on `deferred` phases, every `waiting` node is structurally guaranteed to have at least one incoming edge from an actionable predecessor, and every root node (no incoming edges) in the DAG is always `in-progress` (blue) or `ready` (amber), flowing downward to `waiting` (red) phases below.
 - **Viewport controls and gestures:**
   - Toolbar buttons for **Fit** (scales and centers the full DAG inside the viewport), **100% / Reset**, **Zoom In (`+`)**, **Zoom Out (`-`)**, and a live scale percentage readout.
-  - **Scroll-to-zoom** via mouse wheel or trackpad, anchored to the pointer position.
+  - **Scroll-to-zoom** via mouse wheel or trackpad, anchored to the pointer position, bounded between the current Fit scale (minimum zoom) and 100% (maximum zoom). Any scroll event that cannot change the zoom (already at the Fit floor or 100% ceiling) is not prevented and bubbles up normally to scroll the page.
   - **Pinch-to-zoom** via two-finger touch gestures on mobile/tablet devices and trackpad pinch (`wheel` with `ctrlKey`).
   - **Drag-to-pan** via pointer drag on desktop and single-finger drag on touch devices.
 - **Cross-navigation:** Clicking a node in the DAG scrolls smoothly to its row in the task table below, highlights it, and expands its detail view.
