@@ -31,7 +31,13 @@ from agentic_starter import multioperator_transition as transition
 
 FORMAT = "starter.multioperator.v1"
 SLUG = re.compile(r"[a-z]+(?:-[a-z]+){2}")
-STATES = {"⏳": "not-started", "⬅️": "next", "🚧": "in-progress", "✅": "completed"}
+STATES = {
+    "⏳": "not-started",
+    "⬅️": "next",
+    "🚧": "in-progress",
+    "⏸️": "deferred",
+    "✅": "completed",
+}
 PHASE_ROW = re.compile(r"\[Phase (\d+(?:\.\d+)*)\]\(phase-\1\.md\)")
 LOG_HEADING = re.compile(r"^## \d{4}-\d{2}-\d{2} \d{2}:\d{2} — ")
 
@@ -220,9 +226,10 @@ def fold(phases: dict[str, dict[str, Any]], events: list[dict[str, Any]]) -> dic
                 old = by_id[previous]
                 require(event["from"] == old["state"], "stale phase state")
                 allowed = {
-                    "not-started": {"next", "in-progress"},
-                    "next": {"not-started", "in-progress"},
-                    "in-progress": {"in-progress", "completed"},
+                    "not-started": {"next", "in-progress", "deferred"},
+                    "next": {"not-started", "in-progress", "deferred"},
+                    "in-progress": {"in-progress", "completed", "deferred"},
+                    "deferred": {"not-started", "next"},
                     "completed": set(),
                 }
                 require(
@@ -235,10 +242,11 @@ def fold(phases: dict[str, dict[str, Any]], events: list[dict[str, Any]]) -> dic
                         "missing owner/claim evidence",
                     )
                 if old.get("owner") and event.get("owner") != old["owner"]:
-                    require(
-                        bool(event.get("release")) and bool(event.get("claim")),
-                        "handoff lacks release/claim",
-                    )
+                    if not (event["state"] == "deferred" and event.get("owner") is None):
+                        require(
+                            bool(event.get("release")) and bool(event.get("claim")),
+                            "handoff lacks release/claim",
+                        )
         genesis = [e for e in relevant if e["previous"] is None]
         require(len(genesis) == 1, "phase requires one genesis")
         visited, current = set(), genesis[0]
@@ -523,6 +531,17 @@ def render(root: Path, check: bool = False) -> None:
                 handle.write(data)
                 temporary = Path(handle.name)
             temporary.replace(path)
+    if not check:
+        _notify_tracker(root)
+
+
+def _notify_tracker(root: Path) -> None:
+    """Refresh the local phase tracker without breaking pinned bundles or parent mutations."""
+    try:
+        from agentic_starter import tracker_server
+    except ImportError:
+        return
+    tracker_server.on_plan_changed(root)
 
 
 def rewrite_links(text: str, path: Path, mapping: dict[str, str]) -> str:
@@ -1135,6 +1154,7 @@ def event(root: Path, data: dict[str, Any]) -> None:
         if data["state"] == "completed" and data["previous"] is not None:
             inspect_phase_acceptance(root, data, fresh=True)
         publish(safe(root, "plan/events/" + data["id"] + ".json"), encode(data))
+    _notify_tracker(root)
 
 
 def append(
@@ -1221,6 +1241,7 @@ def add_phase(root: Path, document: Path, writer: str) -> None:
     # remains invalid and visible; no success or automatic cleanup is inferred.
     publish(safe(root, "plan/phases/" + identifier + ".md"), phase_bytes(metadata, body))
     publish(safe(root, "plan/events/" + genesis["id"] + ".json"), encode(genesis))
+    _notify_tracker(root)
 
 
 def order_phase(root: Path, identifier: str, value: str) -> None:
@@ -1235,6 +1256,7 @@ def order_phase(root: Path, identifier: str, value: str) -> None:
         handle.write(phase_bytes(metadata, body))
         temporary = Path(handle.name)
     temporary.replace(path)
+    _notify_tracker(root)
 
 
 CLAUDE_AGENTS_MINIMUM = (2, 1, 290)
@@ -1869,7 +1891,11 @@ def transfer_ancestry(donor: Path, recipient: Path, release: str = "HEAD") -> di
             }
         )
         with tempfile.TemporaryDirectory(prefix="multioperator-ancestry-") as directory:
-            for name, data in (("ours", ours), ("base", nearest[2]), ("theirs", theirs)):
+            for name, data in (
+                ("ours", ours),
+                ("base", nearest[2]),
+                ("theirs", theirs),
+            ):
                 (Path(directory) / name).write_bytes(data)
             merged = subprocess.run(
                 ["git", "merge-file", "-p", "ours", "base", "theirs"],
@@ -1921,6 +1947,7 @@ def select_phase(root: Path, owner: str, phase: str | None = None) -> dict[str, 
     require(phase in definitions, "selected phase does not exist")
     head = heads[phase]
     require(head["state"] != "completed", "selected phase is already completed")
+    require(head["state"] != "deferred", "selected phase is deferred")
     require(head.get("owner") in {None, owner}, "selected phase belongs to another operator")
     require(
         all(heads[d]["state"] == "completed" for d in definitions[phase]["depends_on"]),
@@ -2015,7 +2042,8 @@ def main() -> int:
         elif args.command == "transfer-ancestry":
             print(
                 json.dumps(
-                    transfer_ancestry(args.donor, args.recipient, args.release), sort_keys=True
+                    transfer_ancestry(args.donor, args.recipient, args.release),
+                    sort_keys=True,
                 )
             )
         elif args.command == "adopt":

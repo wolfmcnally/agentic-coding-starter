@@ -1380,7 +1380,11 @@ def test_absent_retained_evidence_is_reported_while_altered_evidence_refuses(
             "schema": "agentic.phase-qualification.v1",
             "files": {retained_name: sha(retained.read_bytes())},
             "budget_prefix": None,
-            "execution_prefix": {"path": "EXECUTION_LOG.jsonl", "bytes": 0, "sha256": sha(b"")},
+            "execution_prefix": {
+                "path": "EXECUTION_LOG.jsonl",
+                "bytes": 0,
+                "sha256": sha(b""),
+            },
         },
         "log_sha256": sha(body),
     }
@@ -1477,7 +1481,9 @@ def test_methodology_close_cannot_bypass_the_lessons_contract(tmp_path: Path) ->
     )
 
 
-def test_preflight_lists_source_releases_the_recipient_has_not_recorded(tmp_path: Path) -> None:
+def test_preflight_lists_source_releases_the_recipient_has_not_recorded(
+    tmp_path: Path,
+) -> None:
     """Admission: no recipient could say which source release it held.
 
     Real preflight runs compare a recorded baseline with the source's declared releases;
@@ -1595,7 +1601,9 @@ def test_adoption_is_the_only_manifest_change_after_cutover(tmp_path: Path) -> N
     )
 
 
-def test_transfer_ancestry_names_the_nearest_revision_and_recipient_lines(tmp_path: Path) -> None:
+def test_transfer_ancestry_names_the_nearest_revision_and_recipient_lines(
+    tmp_path: Path,
+) -> None:
     """Admission: merging against one assumed base silently dropped content a recipient never had.
 
     A recipient that took an early donor revision and added a line of its own must be
@@ -1719,3 +1727,115 @@ def test_a_relative_root_means_the_callers_directory(tmp_path: Path, source: Pat
         and relative.returncode == 0
         and json.loads(relative.stdout)["events"] == json.loads(absolute.stdout)["events"]
     ), "RELATIVE ROOT WAS READ FROM THE WRONG DIRECTORY: " + absolute.stderr + relative.stderr
+
+
+def test_deferred_lifecycle_transitions_and_selection_exclusion(
+    tmp_path: Path, source: Path
+) -> None:
+    """Deferred is a first-class lifecycle state: active or unstarted phases can defer,
+    deferred phases can un-defer, completed stays terminal, and selection refuses both
+    deferred phases and phases blocked by a deferred dependency.
+    """
+    target = convert(tmp_path, source, MAPPING, **checkpoint())
+    # Add a downstream phase depending on second-work-package so we can test dependency blocking.
+    downstream_doc = tmp_path / "downstream.md"
+    downstream_doc.write_text(
+        "---\n"
+        "id: third-work-package\n"
+        "title: Third work package\n"
+        "order: '4'\n"
+        "parent: null\n"
+        "depends_on:\n"
+        "- second-work-package\n"
+        "informs: []\n"
+        "---\n\n"
+        "# Third work package\n\nDepends on second.\n"
+    )
+    add_res = run("add", "--root", target, "--document", downstream_doc, "--writer", "op")
+    assert add_res.returncode == 0, "ADD DOWNSTREAM FAILED: " + add_res.stderr
+    heads = json.loads(run("status", "--root", target).stdout)["heads"]
+
+    def post_event(payload: dict[str, object]) -> subprocess.CompletedProcess[str]:
+        ev_file = tmp_path / f"{payload['id']}.json"
+        ev_file.write_text(json.dumps(payload))
+        return run("event", "--root", target, "--file", ev_file)
+
+    # Defer unstarted/next second-work-package.
+    defer_second = post_event(
+        {
+            "id": "a" * 32,
+            "phase": "second-work-package",
+            "previous": heads["second-work-package"]["id"],
+            "from": heads["second-work-package"]["state"],
+            "state": "deferred",
+            "owner": None,
+            "writer": "op",
+            "reason": "Postponed by operator",
+        }
+    )
+    assert defer_second.returncode == 0, "DEFER FROM UNSTARTED FAILED: " + defer_second.stderr
+
+    # Selection must refuse both the deferred phase and its dependent.
+    sel_deferred = run(
+        "select", "--root", target, "--owner", "op", "--phase", "second-work-package"
+    )
+    sel_blocked = run("select", "--root", target, "--owner", "op", "--phase", "third-work-package")
+    assert (
+        sel_deferred.returncode == 2
+        and "deferred" in sel_deferred.stderr
+        and sel_blocked.returncode == 2
+        and "incomplete dependencies" in sel_blocked.stderr
+    ), "DEFERRED PHASE OR ITS DEPENDENT WAS ALLOWED BY SELECT: " + (
+        sel_deferred.stderr + sel_blocked.stderr
+    )
+
+    # Completed phase cannot transition to deferred.
+    defer_done = post_event(
+        {
+            "id": "b" * 32,
+            "phase": "first-work-package",
+            "previous": heads["first-work-package"]["id"],
+            "from": "completed",
+            "state": "deferred",
+            "owner": None,
+            "writer": "op",
+            "reason": "Should fail",
+        }
+    )
+    assert defer_done.returncode == 2, "COMPLETED PHASE TRANSITIONED TO DEFERRED"
+
+    # Active in-progress phase can defer with owner=null without fabricating a handoff claim.
+    heads = json.loads(run("status", "--root", target).stdout)["heads"]
+    defer_active = post_event(
+        {
+            "id": "c" * 32,
+            "phase": "parent-work-package",
+            "previous": heads["parent-work-package"]["id"],
+            "from": heads["parent-work-package"]["state"],
+            "state": "deferred",
+            "owner": None,
+            "writer": "op",
+            "reason": "Paused and deferred",
+        }
+    )
+    assert defer_active.returncode == 0, "DEFER FROM IN-PROGRESS FAILED: " + defer_active.stderr
+
+    # Un-deferring second-work-package returns it to not-started cleanly.
+    undefer_second = post_event(
+        {
+            "id": "d" * 32,
+            "phase": "second-work-package",
+            "previous": "a" * 32,
+            "from": "deferred",
+            "state": "not-started",
+            "owner": None,
+            "writer": "op",
+            "reason": "Re-activated",
+        }
+    )
+    assert undefer_second.returncode == 0, "UN-DEFER FAILED: " + undefer_second.stderr
+    final_heads = json.loads(run("status", "--root", target).stdout)["heads"]
+    assert (
+        final_heads["second-work-package"]["state"] == "not-started"
+        and final_heads["parent-work-package"]["state"] == "deferred"
+    ), "FINAL DEFERRED/UNDEFERRED STATES WRONG"

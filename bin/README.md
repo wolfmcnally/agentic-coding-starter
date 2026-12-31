@@ -432,6 +432,36 @@ runtime data. An empty archive is valid before the first completed phase.
 
 `--regenerate` rewrites any tracked report file that differs from its regeneration, from tracked inputs only. It renders every existing report from that report's own accepted trace, handoff and park observations, applies every check to the result, and writes only after the whole archive has validated; a failure leaves every file as it was. It never selects a different accepted trace, never rewrites a handoff and never touches the trace ledger. Run it when a later trace for a phase, such as a cancelled or failed attempt, has changed a report that was already rendered. The plain form never writes.
 
+### `tracker` — local and Tailnet phase tracker
+
+Serves a read-only, adaptive light/dark browser dashboard projected strictly from `plan/` (`plan/phases/` and `plan/events/`). On first run for a checkout, chooses and persists an unoccupied high port (`49152–65535`) under ignored `.kickoff/tracker/config.json`, caches a pinned SHA-256-verified Mermaid.js bundle under `.kickoff/tracker/assets/`, and starts a detached per-project background server. When Tailscale is running, binds directly to `127.0.0.1` and the host's private Tailscale IP(s) (never `0.0.0.0`, never `tailscale serve` or Funnel) and advertises the Tailnet URL alongside loopback. `multioperator` mutations (`add`, `order`, `event`, `render`) automatically refresh the snapshot and notify or start the server unless `tracker.mode: disabled` or `AGENTIC_STARTER_TRACKER=off` is set.
+
+```bash
+./bin/tracker start
+```
+
+```bash
+./bin/tracker status
+```
+
+```bash
+./bin/tracker stop
+```
+
+```bash
+./bin/tracker open
+```
+
+```bash
+./bin/tracker rebind
+```
+
+```bash
+./bin/tracker setup-assets
+```
+
+Governed by [`policies/phase-status.md`](../policies/phase-status.md) and [`briefs/phase-tracker.md`](../briefs/phase-tracker.md); behavioral coverage lives in `tests/test_tracker.py` and `tests/test_tracker_server.py`.
+
 ### `serve-execution-dashboard` — local report server
 
 Serves `reports/execution/` on loopback for browser review. `kickoff` uses its

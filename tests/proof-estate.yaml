@@ -1276,3 +1276,64 @@ families:
   - tests/test_verification.py
   - tests/fixtures/verification/**
   tier: changed
+- admission: Direct proofs for the read-only tracker projection and offline frontend
+    assets.
+  contract: Phase tracker projection derives all five statuses from plan/, omits deferred
+    and complete phases from the Mermaid DAG, escapes unsafe HTML, enforces pinned
+    Mermaid SHA-256 verification, and keeps frontend assets offline and light/dark
+    adaptive.
+  covers:
+  - lib/agentic_starter/tracker.py
+  - lib/agentic_starter/tracker_assets/**
+  - tests/test_tracker.py
+  - briefs/phase-tracker.md
+  - policies/phase-status.md
+  flake_rate: 0.0
+  id: phase-tracker-projection
+  kind: pytest
+  nearest_overlap: Multioperator tests cover canonical ledger transitions but do not
+    project the five-status tracker model, Mermaid DAG, or frontend assets.
+  oracle: Synthetic plan trees, injected asset downloaders, and static asset scans
+    verify derived counts, DAG filtering, HTML escaping, digest refusal, and light/dark
+    offline markup.
+  replacement_lineage: []
+  risk_class: tracker-projection
+  selectors:
+  - tests/test_tracker.py
+  source_paths:
+  - lib/agentic_starter/tracker.py
+  - lib/agentic_starter/tracker_assets/**
+  - tests/test_tracker.py
+  - briefs/phase-tracker.md
+  - policies/phase-status.md
+  tier: changed
+- admission: Direct proofs for the tracker daemon, port persistence, and Tailnet containment
+    boundary.
+  contract: Tracker daemon persists an unoccupied high port, binds strictly loopback
+    plus private Tailscale IPs without wildcard or Tailscale config mutation, serves
+    strict CSP snapshots, refreshes automatically on plan mutations, and stops cleanly.
+  covers:
+  - bin/tracker
+  - lib/agentic_starter/tracker_server.py
+  - tests/test_tracker_server.py
+  - briefs/phase-tracker.md
+  - policies/phase-status.md
+  flake_rate: 0.0
+  id: phase-tracker-server
+  kind: pytest
+  nearest_overlap: Execution dashboard server tests cover a fixed loopback static
+    server with no port persistence, Tailnet bind, or live plan/ refresh.
+  oracle: Injected Tailscale/port probes and an isolated loopback daemon verify non-wildcard
+    binding, persisted port reuse, rebind, CSP headers, live refresh after multioperator.event,
+    and clean shutdown.
+  replacement_lineage: []
+  risk_class: tracker-runtime
+  selectors:
+  - tests/test_tracker_server.py
+  source_paths:
+  - bin/tracker
+  - lib/agentic_starter/tracker_server.py
+  - tests/test_tracker_server.py
+  - briefs/phase-tracker.md
+  - policies/phase-status.md
+  tier: changed

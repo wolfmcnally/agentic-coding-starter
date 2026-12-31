@@ -78,6 +78,7 @@ def isolate_fixture_uv_script_cache(environment: dict[str, str], runtime_root: P
 
 
 _PROOF_RUNTIME = Path(__file__).resolve().parents[1] / ".kickoff" / "proof-runtime"
+os.environ.setdefault("AGENTIC_STARTER_TRACKER", "off")
 isolate_fixture_git_signing(os.environ)
 isolate_fixture_execution_telemetry(os.environ, _PROOF_RUNTIME)
 isolate_fixture_uv_script_cache(os.environ, _PROOF_RUNTIME)

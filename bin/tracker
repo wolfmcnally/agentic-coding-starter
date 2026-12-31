@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# Manage the local and Tailnet phase tracker projected from plan/.
+set -euo pipefail
+entrypoint_path="${BASH_SOURCE[0]}"
+while [[ -L "$entrypoint_path" ]]; do
+  entrypoint_dir="$(cd "$(dirname "$entrypoint_path")" && pwd)"
+  entrypoint_path="$(readlink "$entrypoint_path")"
+  [[ "$entrypoint_path" == /* ]] || entrypoint_path="$entrypoint_dir/$entrypoint_path"
+done
+repo_root="$(cd "$(dirname "$entrypoint_path")/.." && pwd)"
+export PYTHONPATH="$repo_root/lib${PYTHONPATH:+:$PYTHONPATH}"
+export TRACKER_INVOKED_FROM="$PWD"
+exec "$repo_root/bin/python" -m agentic_starter.tracker_server "$@"

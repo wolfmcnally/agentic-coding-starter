@@ -45,6 +45,9 @@ echo "SETUP START"
 cd "$repo_root"
 if uv sync --project "$project_root" --locked "${python_toolchain_uv_args[@]}"; then
   if python_toolchain_probe; then
+    if [[ "${AGENTIC_STARTER_TRACKER:-auto}" != "off" && -x "$repo_root/bin/tracker" ]]; then
+      "$repo_root/bin/tracker" setup-assets --best-effort >/dev/null 2>&1 || true
+    fi
     echo "SETUP PASS"
   else
     command_exit=$?

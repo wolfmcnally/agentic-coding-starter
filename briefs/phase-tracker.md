@@ -1,7 +1,7 @@
 ---
 title: Local and Tailnet Phase Tracker
 date: '2026-12-30'
-status: draft
+status: implemented
 scope: Design and implementation plan for an active-by-default, zero-configuration
   local and Tailnet web tracker projected directly from plan/.
 ---
@@ -10,7 +10,7 @@ scope: Design and implementation plan for an active-by-default, zero-configurati
 
 A project's plan already lives as structured, version-controlled data under `plan/`, yet inspecting progress, dependencies, and blocked work across phases still requires running CLI commands or reading individual Markdown and JSON files. This brief specifies a zero-configuration local web tracker—active by default in Starter and derived projects—that projects `plan/` into an interactive browser view accessible locally and, when the host is on a Tailscale tailnet, from any device on that tailnet.
 
-All five foundational design calls below were ratified by the operator on 2026-12-30 during initial scoping. This brief is a draft until the tracker, lifecycle extension, policies, and proofs are implemented.
+All five foundational design calls below were ratified by the operator on 2026-12-30 during initial scoping and realized in `lib/agentic_starter/multioperator.py`, `lib/agentic_starter/tracker.py`, `lib/agentic_starter/tracker_server.py`, `lib/agentic_starter/tracker_assets/`, and `bin/tracker`.
 
 ## 1. Goals and non-goals
 

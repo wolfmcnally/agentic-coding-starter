@@ -835,7 +835,7 @@ def test_travelling_migration_proofs_run_without_donor_history(tmp_path: Path) -
         capture_output=True,
         text=True,
     )
-    assert child.returncode == 0 and "12 passed" in child.stdout, (
+    assert child.returncode == 0 and "13 passed" in child.stdout, (
         "FRESH SCAFFOLD MIGRATION PROOFS FAILED: " + child.stdout + child.stderr
     )
     assert manifest.read_bytes() == original, "PORTABLE PROOFS FABRICATED DONOR PROVENANCE"

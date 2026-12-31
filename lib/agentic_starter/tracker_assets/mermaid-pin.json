@@ -1,0 +1,8 @@
+{
+  "package": "mermaid",
+  "version": "13.0.0",
+  "license": "MIT",
+  "url": "https://cdn.jsdelivr.net/npm/mermaid@13.0.0/dist/mermaid.min.js",
+  "sha256": "bf855332d909c8a5ec994c173e012110dea009ff1fc5d562cd736a76d4971bc5",
+  "bytes": 2661855
+}

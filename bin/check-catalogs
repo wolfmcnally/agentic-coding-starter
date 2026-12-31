@@ -64,7 +64,8 @@ HEADING_MARKUP_PATTERN = re.compile(r"[`*]")
 ANCHOR_DISALLOWED_PATTERN = re.compile(r"[^\w\- ]")
 PLACEHOLDER_PATTERN = re.compile(r"<[^>]+>|\{[^}]+\}")
 STATUS_DECLARATION_PATTERN = re.compile(
-    r"^ {0,3}\*{0,2}status\*{0,2}\s*:\s*(⏳|⬅️|🚧|✅|not started|next|in progress|completed)",
+    r"^ {0,3}\*{0,2}status\*{0,2}\s*:\s*"
+    r"(⏳|⬅️|🚧|⏸️|✅|not started|next|in progress|deferred|completed)",
     re.IGNORECASE,
 )
 
@@ -474,7 +475,8 @@ def verify_historical_commit(commit: str) -> None:
     if not re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", commit):
         raise ValueError("invalid historical source identity")
     result = subprocess.run(
-        ["git", "-C", str(ROOT), "merge-base", "--is-ancestor", commit, "HEAD"], capture_output=True
+        ["git", "-C", str(ROOT), "merge-base", "--is-ancestor", commit, "HEAD"],
+        capture_output=True,
     )
     if result.returncode:
         raise ValueError("historical source is not a verified repository ancestor")
@@ -508,7 +510,16 @@ def historical_context(source: Path) -> tuple[str, str] | None:
     commit = manifest["source_commit"]
     verify_historical_commit(commit)
     listed = subprocess.run(
-        ["git", "-C", str(ROOT), "ls-tree", "--name-only", commit, "--", relative.as_posix()],
+        [
+            "git",
+            "-C",
+            str(ROOT),
+            "ls-tree",
+            "--name-only",
+            commit,
+            "--",
+            relative.as_posix(),
+        ],
         capture_output=True,
     )
     if listed.returncode:
@@ -516,7 +527,8 @@ def historical_context(source: Path) -> tuple[str, str] | None:
     if not listed.stdout.strip():
         return None  # A new archive path has no imported-source declaration.
     archived = subprocess.run(
-        ["git", "-C", str(ROOT), "show", commit + ":" + relative.as_posix()], capture_output=True
+        ["git", "-C", str(ROOT), "show", commit + ":" + relative.as_posix()],
+        capture_output=True,
     )
     if archived.returncode:
         raise ValueError("declared historical bytes are unavailable")
@@ -681,7 +693,12 @@ def author_document(arguments: argparse.Namespace) -> None:
             raise ValueError("briefs and policies use top-level Markdown files")
         prefix = "# " + ("Policy: " if parts[0] == "policies" else "") + title + "\n\n"
         if parts[0] == "briefs":
-            if supplied["status"] not in {"draft", "methodology", "implemented", "historical"}:
+            if supplied["status"] not in {
+                "draft",
+                "methodology",
+                "implemented",
+                "historical",
+            }:
                 raise ValueError("invalid supplied brief status")
             if not isinstance(supplied["scope"], str) or not supplied["scope"].strip():
                 raise ValueError("brief scope is required")
@@ -730,7 +747,10 @@ def author_document(arguments: argparse.Namespace) -> None:
         row = f"- [{label}]({link})\n"
         if catalog == "AGENTS.md":
             zone = supplied.get("zone", "methodology")
-            headings = {"project": "## Project briefs", "methodology": "## Methodology briefs"}
+            headings = {
+                "project": "## Project briefs",
+                "methodology": "## Methodology briefs",
+            }
             heading = "## Policies catalog" if parts[0] == "policies" else headings.get(zone)
             if heading is None or original.count(heading + "\n") != 1:
                 raise ValueError("missing/ambiguous catalog section")

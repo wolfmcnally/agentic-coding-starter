@@ -423,6 +423,31 @@ def validate_research_budgets(section: Any) -> MutableMapping[str, Any]:
     return section
 
 
+def validate_project(section: Any) -> MutableMapping[str, Any]:
+    if section is None:
+        return {}
+    if not isinstance(section, MutableMapping):
+        die(f"{CONFIG}.project must be a mapping")
+    reject_unknown_keys(section, {"short_title", "full_title"}, f"{CONFIG}.project")
+    for field in ("short_title", "full_title"):
+        if field in section and section[field] is not None:
+            if not isinstance(section[field], str) or not section[field].strip():
+                die(f"{CONFIG}.project.{field} must be a non-empty string")
+    return section
+
+
+def validate_tracker(section: Any) -> MutableMapping[str, Any]:
+    if section is None:
+        return {}
+    if not isinstance(section, MutableMapping):
+        die(f"{CONFIG}.tracker must be a mapping")
+    reject_unknown_keys(section, {"mode"}, f"{CONFIG}.tracker")
+    if "mode" in section:
+        if section["mode"] not in {"auto", "loopback", "disabled"}:
+            die(f"{CONFIG}.tracker.mode must be auto, loopback, or disabled")
+    return section
+
+
 def validate_document(document: Any) -> MutableMapping[str, Any]:
     if not isinstance(document, MutableMapping):
         die(f"{CONFIG} must be a YAML mapping")
@@ -431,6 +456,8 @@ def validate_document(document: Any) -> MutableMapping[str, Any]:
         {
             "version",
             "extensions",
+            "project",
+            "tracker",
             "role_models",
             "role_timeouts",
             "run_budgets",
@@ -444,6 +471,8 @@ def validate_document(document: Any) -> MutableMapping[str, Any]:
     extensions = document.get("extensions", {})
     if not isinstance(extensions, MutableMapping):
         die(f"{CONFIG}.extensions must be a mapping")
+    validate_project(document.get("project"))
+    validate_tracker(document.get("tracker"))
     install_targets(document)
     validate_models(document.get("role_models"))
     validate_timeouts(document.get("role_timeouts"))
@@ -1584,7 +1613,9 @@ def prepare_external_preflight(arguments: argparse.Namespace) -> None:
     require_persistent_directory(directory)
     if directory.is_relative_to(REPO_ROOT):
         ignored = subprocess.run(
-            ["git", "check-ignore", "--quiet", "--", str(directory)], cwd=REPO_ROOT, check=False
+            ["git", "check-ignore", "--quiet", "--", str(directory)],
+            cwd=REPO_ROOT,
+            check=False,
         )
         if ignored.returncode:
             die("external preflight project storage must be explicitly gitignored")
@@ -1681,7 +1712,11 @@ def verify_external_preflight(document: dict[str, Any]) -> None:
     collected = external_time(document["created_at"])
     workers: list[dict[str, str]] = []
     for target, observed in zip(descriptors, observations, strict=True):
-        if not isinstance(observed, dict) or set(observed) != {"launch", "assignment", "response"}:
+        if not isinstance(observed, dict) or set(observed) != {
+            "launch",
+            "assignment",
+            "response",
+        }:
             die("external preflight requires launch, assignment and response evidence")
         host = observed["launch"]
         launch = host.get("launch", {}) if isinstance(host, dict) else {}
@@ -1824,7 +1859,12 @@ def collect_external_preflight(arguments: argparse.Namespace) -> None:
         "harness": request["harness"],
         "workflow": request["workflow"],
         "targets": [
-            {**t, "probe_sha256": request["probe_sha256"], "executable": None, "version": None}
+            {
+                **t,
+                "probe_sha256": request["probe_sha256"],
+                "executable": None,
+                "version": None,
+            }
             for t in request["targets"]
         ],
         "external": {"request": request, "observations": observations},

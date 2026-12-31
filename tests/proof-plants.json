@@ -593,6 +593,15 @@
       "with": "        if False:\n"
     }
   },
+  "pytest:tests/test_multioperator.py::test_deferred_lifecycle_transitions_and_selection_exclusion": {
+    "defect": "select_phase accepts deferred phases instead of refusing them",
+    "expect": "AssertionError: DEFERRED PHASE OR ITS DEPENDENT WAS ALLOWED BY SELECT",
+    "plant": {
+      "path": "lib/agentic_starter/multioperator.py",
+      "replace": "    require(head[\"state\"] != \"deferred\", \"selected phase is deferred\")",
+      "with": "    pass"
+    }
+  },
   "pytest:tests/test_multioperator.py::test_methodology_close_cannot_bypass_the_lessons_contract": {
     "defect": "Disable the append-boundary refusal of a bare methodology close",
     "expect": "METHODOLOGY CLOSE BYPASSED LESSONS OR VALID RECORD REFUSED",
@@ -907,6 +916,69 @@
       "path": "bin/_python-toolchain",
       "replace": "  python_toolchain_exclude_runtime_state_from_sync || return $?\n",
       "with": ""
+    }
+  },
+  "pytest:tests/test_tracker.py::test_frontend_assets_have_no_external_urls_and_support_color_mode": {
+    "defect": "app.css drops prefers-color-scheme dark media query",
+    "expect": "AssertionError: ADAPTIVE LIGHT/DARK COLOR MODE SUPPORT MISSING FROM FRONTEND ASSETS",
+    "plant": {
+      "path": "lib/agentic_starter/tracker_assets/app.css",
+      "replace": "@media (prefers-color-scheme: dark)",
+      "with": "@media (prefers-color-scheme: none)"
+    }
+  },
+  "pytest:tests/test_tracker.py::test_mermaid_asset_cache_refuses_sha256_mismatch_and_caches_valid_bundle": {
+    "defect": "ensure_mermaid_asset skips SHA-256 verification and caches corrupted bytes",
+    "expect": "Failed: DID NOT RAISE",
+    "plant": {
+      "path": "lib/agentic_starter/tracker.py",
+      "replace": "    if actual != pin[\"sha256\"]:",
+      "with": "    if False and actual != pin[\"sha256\"]:"
+    }
+  },
+  "pytest:tests/test_tracker.py::test_projection_derives_five_statuses_and_omits_deferred_and_complete_from_dag": {
+    "defect": "derive_display_status marks dependency-blocked phases as ready instead of waiting",
+    "expect": "AssertionError: WRONG STATUS COUNTS",
+    "plant": {
+      "path": "lib/agentic_starter/tracker.py",
+      "replace": "        if all(heads[dep][\"state\"] == \"completed\" for dep in deps):",
+      "with": "        if True:"
+    }
+  },
+  "pytest:tests/test_tracker.py::test_projection_escapes_html_and_mermaid_and_resolves_titles": {
+    "defect": "inline Markdown renderer skips HTML escaping and allows script tags through",
+    "expect": "AssertionError: UNSAFE HTML OR JAVASCRIPT LINK PASSED THROUGH",
+    "plant": {
+      "path": "lib/agentic_starter/tracker.py",
+      "replace": "    escaped = html.escape(text, quote=True)",
+      "with": "    escaped = text"
+    }
+  },
+  "pytest:tests/test_tracker_server.py::test_daemon_serves_snapshot_csp_live_refresh_and_stops_cleanly": {
+    "defect": "HTTP handler relaxes CSP script-src to unsafe-inline",
+    "expect": "AssertionError: MISSING STRICT CSP",
+    "plant": {
+      "path": "lib/agentic_starter/tracker_server.py",
+      "replace": "    \"script-src 'self'; \"",
+      "with": "    \"script-src 'unsafe-inline'; \""
+    }
+  },
+  "pytest:tests/test_tracker_server.py::test_port_persists_across_restarts_and_rebind_allocates_fresh_port": {
+    "defect": "load_or_create_port ignores persisted config and allocates a new port on every run",
+    "expect": "AssertionError: PERSISTED PORT DRIFTED",
+    "plant": {
+      "path": "lib/agentic_starter/tracker_server.py",
+      "replace": "    if (\n        not rebind\n        and existing",
+      "with": "    if (\n        False\n        and existing"
+    }
+  },
+  "pytest:tests/test_tracker_server.py::test_tailnet_detection_and_bind_plan_never_bind_wildcard": {
+    "defect": "resolve_bind_plan binds wildcard 0.0.0.0 instead of loopback plus Tailscale IP",
+    "expect": "AssertionError: UNEXPECTED REQUIRED BIND ADDRESSES",
+    "plant": {
+      "path": "lib/agentic_starter/tracker_server.py",
+      "replace": "    addresses = [\"127.0.0.1\"]",
+      "with": "    addresses = [\"0.0.0.0\"]"
     }
   },
   "pytest:tests/test_verification.py::test_diagnostic_alone_cannot_displace_source_evidence[model]": {
