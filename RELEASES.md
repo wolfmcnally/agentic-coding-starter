@@ -8,7 +8,7 @@ The new `strategist` capability (`briefs/strategist-role.md`, `policies/strategi
 
 All shipped defaults and presets in `kickoff.yaml`, `lib/agentic_starter/workflow.py`, `bin/kickoff-config`, `policies/role-models.md`, `.claude/skills/roles/SKILL.md`, `bin/README.md`, `README.md`, and the curated manual now use OpenAI and Gemini models only: Antigravity (`agy`) primary `neon` (`gemini-4-neon`, advised by `gpt-6.3-astra` at `high`), Codex (`codex`) primary `gpt-6.3-astra` (advised by `neon` at `high`), strategist `neon` at `high`, and `quality`/`balanced`/`economy` presets built from `gpt-6.3-astra`, `gpt-6.2-sol`, and `neon`. `workflow.validate` no longer requires legacy harness keys when only OpenAI and Gemini harnesses are configured; legacy Anthropic selectors and harness plumbing remain supported but deprecated for existing configurations.
 
-Minor release: introduces a new first-class canonical role, universal skill, durable `plan/strategy/` report surface, post-kickoff automation with a configuration toggle, and updated OpenAI/Gemini shipped role pins. No recipient is inferred upgraded, no example package is published, and tagging `v1.15.0` is held pending operator authorization.
+Minor release: introduces a new first-class canonical role, universal skill, durable `plan/strategy/` report surface, automatic initial-plan and post-kickoff strategic oversight with a configuration toggle, and updated OpenAI/Gemini shipped role pins. No recipient is inferred upgraded, and no example package is published.
 
 Transfers:
 
