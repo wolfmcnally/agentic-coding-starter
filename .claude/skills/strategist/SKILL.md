@@ -1,21 +1,23 @@
 ---
 name: strategist
 description: >-
-  Invoke a fresh independent strategist sub-worker to audit completed work and
-  the remaining plan against project intent, respond to or implement an
-  operator strategic prompt, evaluate ready-phase parallelism and worktree
-  merging, maintain durable reports under plan/strategy/, and apply bounded
-  plan corrections. Runs automatically after each kickoff by default (toggle
-  via strategist.auto_after_kickoff in kickoff.yaml). Invoke as
-  /strategist [<prompt>] in Claude Code or Antigravity, or
-  $strategist [<prompt>] in Codex.
+  Query or steer repository strategy directly with a fresh independent
+  strategist sub-worker: audit completed work and the remaining plan against
+  project intent, scrutinize plan efficiency and architectural leverage,
+  evaluate ready-phase parallelism and worktree merging, maintain durable
+  reports under plan/strategy/, and apply bounded plan corrections. Lifecycle
+  hooks (stamp with real phases, cold teach/learn retrofit, and post-kickoff
+  delivery) invoke strategist automatically by default (toggle via
+  strategist.auto_after_kickoff in kickoff.yaml), so users do not need to run
+  it manually during setup or phase close. Invoke as /strategist [<prompt>] in
+  Claude Code or Antigravity, or $strategist [<prompt>] in Codex.
 argument-hint: "[<prompt>]"
 last-reviewed: 2026-12-31
 ---
 
 # Strategist — Inter-Phase Oversight and Plan Alignment
 
-Launch a fresh, independent `strategist` sub-worker following [`.claude/agents/strategist.md`](../../agents/strategist.md) and [`policies/strategist.md`](../../../policies/strategist.md). The strategist operates above individual phases: it checks actual repository ground truth against project briefs and intent, evaluates whether dependency-ready phases should run in parallel (including isolated git worktrees merged by the orchestrator) or serially, maintains durable append-only reports and cross-phase watch lists under `plan/strategy/`, and applies bounded `plan/` corrections while remaining read-only on product code.
+Launch a fresh, independent `strategist` sub-worker following [`.claude/agents/strategist.md`](../../agents/strategist.md) and [`policies/strategist.md`](../../../policies/strategist.md). Automatic lifecycle hooks invoke the strategist without user action after initial product plan creation (`stamp` with concrete phases or cold `teach`/`learn` retrofit) and after each `kickoff` finishes delivery. The primary reason an operator invokes `/strategist <prompt>` or `$strategist <prompt>` directly is to **query or steer the repository's strategy** (pressure-testing the roadmap against a new directive, evaluating a phase split or pivot, checking ready-phase concurrency, or requesting bounded `plan/` updates). The strategist remains read-only on product code and persists durable append-only reports and time-bound watch lists under `plan/strategy/`.
 
 ## Parse arguments
 
@@ -28,7 +30,7 @@ Raw arguments: `$ARGUMENTS`
 
 Run `./bin/kickoff-config show strategist` to inspect the repository's validated `strategist` configuration in `kickoff.yaml`:
 
-- `auto_after_kickoff`: whether `kickoff` invokes this skill automatically after delivery (default `true`; operator-invoked calls always run regardless of this toggle).
+- `auto_after_kickoff`: whether lifecycle hooks (`stamp` with real phases, cold `teach`/`learn` retrofit creating an initial product plan, and post-`kickoff` delivery) invoke this skill automatically (default `true`; operator-invoked calls always run regardless of this toggle).
 - `model` and `effort`: the configured strategist model and reasoning effort (shipped default: `neon` at `high` effort).
 - `role_timeouts.roles.strategist`: generous runaway-only hard and idle clocks (shipped default: `3600s` hard, `1200s` idle, `120s` first event; never a turn limit).
 - `research_budgets.strategist`: originating-search query budget (shipped default: `12`).
@@ -53,7 +55,7 @@ Dispatch a **new sub-worker** (never reuse an implementer's or phase orchestrato
 Hand the new sub-worker:
 
 - Exact instruction to read and follow `.claude/agents/strategist.md` and `policies/strategist.md`.
-- The trigger (`operator-prompt` with `$ARGUMENTS` verbatim, or `post-kickoff` with the completed phase ID, commit SHA, and any parked criteria).
+- The trigger (`operator-prompt` with `$ARGUMENTS` verbatim, `post-kickoff` with the completed phase ID, commit SHA, and any parked criteria, or `initial-plan` after `stamp` or cold `teach`/`learn` retrofit).
 - Explicit custody boundaries: read-only on product code, write-enabled on `plan/` and `plan/strategy/<YYYY-MM-DD>-<slug>.md`, mandatory `./bin/multioperator validate --root .` + `./bin/check all` before committing and fast-forward pushing any `plan/` changes as a separate commit, and park for the operator on product code fixes or major scope/brief changes.
 - Explicit requirement to scrutinize remaining phases for **plan efficiency and architectural leverage** (eliminating multi-phase rewrite churn via YAGNI-bound preparatory consolidation/parameterization, unlocking existing/upstream reuse, retiring duplicate implementations progressively, and promoting recurring drift checks into deterministic fitness functions — achieving the same goals and quality bar with less effort).
 - Explicit requirement to evaluate ready-phase parallelism using shared-foundation-first ordering, semantic-vs-textual conflict and runtime-resource checks, and treating **isolated git worktrees + serial orchestrator merging onto the designated working branch** as a valid alternative to serialization.

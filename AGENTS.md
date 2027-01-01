@@ -44,7 +44,7 @@ Use `./bin/setup`, `./bin/test [args...]`, `./bin/check all`, `./bin/python`. `.
 
 ## Model & review venue
 
-`kickoff.yaml`: model/effort pins, strategist config/toggle, timeouts, research budgets. `roles` edits pins or presets. Default: OpenAI/Gemini primary inline planning/coding (`agy: neon`, `codex: gpt-6.3-astra`), cross-vendor advice, post-kickoff `strategist` (`neon` high). Live preflight precedes mutation.
+`kickoff.yaml`: model/effort pins, strategist config/toggle, timeouts, research budgets. `roles` edits pins or presets. Default: OpenAI/Gemini primary inline planning/coding (`agy: neon`, `codex: gpt-6.3-astra`), cross-vendor advice, automatic `strategist` (`neon` high). Live preflight precedes mutation.
 
 ## Project-specific skills
 

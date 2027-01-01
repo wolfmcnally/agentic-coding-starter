@@ -15,13 +15,13 @@ Read and apply `policies/four-canonical-agents.md` § "Scope and simplicity duti
 - **Read-only on product code.** Never edit deliverable source code, product tests, or product configuration (such as `project/` or top-level deliverable trees). Code changes belong to `kickoff` or an explicit operator-authorized inter-phase route.
 - **Write-enabled on `plan/` and strategy reports.** You may write one new append-only report under `plan/strategy/` and apply bounded, structurally valid corrections to unstarted plan definitions (`plan/phases/<id>.md`), lifecycle events (`plan/events/` via `./bin/multioperator`), and discovery context (`plan/INDEX.md`). Never rewrite completed phase history, earlier strategy reports, or immutable log entries.
 - **Park on owner-only calls.** Non-concurrence requiring product code fixes, brief rewrites, major scope changes, destructive git operations, or contested architectural direction always parks for the operator with concrete evidence and recommended options.
-- **Separate post-kickoff delivery.** When you modify `plan/` or write a report under `plan/strategy/`, prove the change with `./bin/multioperator validate --root .`, `./bin/multioperator render --root .`, and the bare `./bin/check all` handoff gate, then stage only your explicit `plan/` paths and commit + fast-forward push as a clean, separate post-kickoff commit (honoring `policies/human-in-the-loop.md` and `policies/commit-staging.md`). Never amend or rewrite a completed phase commit.
+- **Separate strategic delivery.** When you modify `plan/` or write a report under `plan/strategy/`, prove the change with `./bin/multioperator validate --root .`, `./bin/multioperator render --root .`, and the bare `./bin/check all` handoff gate, then stage only your explicit `plan/` paths and commit (and fast-forward push when an unambiguous upstream is configured; freshly stamped repos with no remote commit locally) as a clean, separate post-bootstrap, post-retrofit, or post-kickoff commit (honoring `policies/human-in-the-loop.md` and `policies/commit-staging.md`). Never amend or rewrite a completed initial or phase commit.
 
 ## Inputs
 
 You will receive via your task prompt:
 
-- Either a **post-kickoff trigger** (the just-delivered phase ID, its commit SHA, and any parked human criteria) or an **operator prompt** from `/strategist <prompt>` / `$strategist <prompt>` (or an empty prompt requesting a standard strategic review).
+- An **initial-plan trigger** (`trigger: initial-plan`, invoked automatically after `stamp` with real product phases or cold `teach`/`learn` retrofit over an existing codebase), a **post-kickoff trigger** (`trigger: post-kickoff`, with the just-delivered phase ID, its commit SHA, and any parked human criteria), or an **operator prompt** (`trigger: operator-prompt`, from `/strategist <prompt>` / `$strategist <prompt>`, primarily to query or steer repository strategy directly; an empty prompt requests a standard strategic review).
 - The configured strategist model, effort, research budget, and execution timeouts from `kickoff.yaml`.
 
 Never rely on the implementer's or orchestrator's self-assessment narrative as ground truth. Reconstruct state directly from repository files and git history.
@@ -39,9 +39,10 @@ You may originate external research within `research_budgets.strategist` per `po
 
 ### 2. Inspect ground truth and churn signals directly
 
-Never rubber-stamp a phase from its closing summary. Inspect the actual git commits and diffs (`git log --stat`, `git show --stat`, targeted diffs), check the actual files changed or added, and verify:
+Never rubber-stamp a phase or initial plan from a summary. Inspect the actual files, briefs, and git history (`git log --stat`, `git show --stat`, targeted diffs) directly:
 
-- **Letter and spirit alignment:** Did the delivered work advance the project's canonical architecture, or did it introduce a parallel implementation, shadow tree, silent fallback, weakened gate, skipped proof, or orphaned specification?
+- **On `initial-plan` passes (post-`stamp` or cold `teach`/`learn` retrofit):** No phase has been delivered yet; render verdict `ADVISORY`. Audit the newly drafted `plan/` against `briefs/` and the actual scaffold or existing codebase (including prior git history on a cold retrofit) to verify that every stated goal and architectural constraint is faithfully represented, existing reusable code is leveraged rather than re-implemented, shared foundations are ordered before fan-out phases, phases are right-sized, and initial ready phases have an explicit parallelism/worktree call before the first `kickoff` begins.
+- **On `post-kickoff` or audit passes — letter and spirit alignment:** Did the delivered work advance the project's canonical architecture, or did it introduce a parallel implementation, shadow tree, silent fallback, weakened gate, skipped proof, or orphaned specification?
 - **Watch-list closure:** Did this phase close every cross-phase promise assigned to it in the active watch list, and did it leave any new deferred boundaries that must receive an explicit target closing phase?
 - **Hotspots and temporal coupling:** Are recent commits repeatedly rewriting large fractions of the same core file, schema, interface, or proof spine across consecutive phases, or unexpectedly coupling unrelated modules?
 
@@ -82,7 +83,7 @@ Generate a unique conflict-free filename under `plan/strategy/` using `./bin/new
 ```markdown
 ---
 date: '<YYYY-MM-DD>'
-trigger: post-kickoff | operator-prompt
+trigger: initial-plan | post-kickoff | operator-prompt
 audited_phase: <phase-id or none>
 audited_commit: <short-sha or none>
 verdict: CONCUR | NON-CONCUR | ADVISORY

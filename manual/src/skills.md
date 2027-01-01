@@ -10,7 +10,7 @@ Skills are repository procedures that a harness can discover and load. Canonical
 | `demo` | Walk through an approved human demo one visible action at a time. |
 | `docs` | Build and open the project's manual, preview it, or deploy through an approved Pages workflow. |
 | `roles` | Inspect or change OpenAI/Gemini model and effort pins or the `strategist` configuration in `kickoff.yaml`. |
-| `strategist` | Launch a fresh independent strategist sub-worker for inter-phase ground-truth auditing, ready-phase parallelism/worktree evaluation, durable `plan/strategy/` reports, and bounded `plan/` updates. |
+| `strategist` | Query or steer repository strategy directly with a fresh independent strategist sub-worker (automatic hooks already invoke it after initial `stamp` / cold `teach` plan creation and after each `kickoff`). |
 | `refactor` | Improve code structure while preserving observable behavior. |
 | `discipline` | Audit engineering or test-suite problems, plan focused fixes, or apply and verify authorized fixes. Defaults to a read-only audit. |
 | `mutate` | Survey whether the tests catch planted faults in disposable copies. It runs only on request. |

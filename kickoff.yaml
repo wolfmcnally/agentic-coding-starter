@@ -22,8 +22,9 @@ workflow:
   allowed_harnesses: [agy, codex]
   targets: {}
 
-# Post-kickoff and on-demand strategist configuration.
-# Set auto_after_kickoff: false to disable default strategist invocation after kickoff ends.
+# Strategist configuration (automatic lifecycle hooks and direct /strategist queries).
+# Set auto_after_kickoff: false to disable automatic strategist passes after
+# kickoff delivery and initial stamp / cold teach plan creation.
 strategist:
   auto_after_kickoff: true
   model: neon

@@ -510,19 +510,19 @@ Run the bootstrap acceptance check from [`briefs/agentic-bootstrap.md` §6](../.
 - `<dest>/AGENTS.md` is regular; top-level `CLAUDE.md` is absent; version-gate and runtime caveats are reported.
 - `<dest>/bin/multioperator validate --root <dest>` passes against the new project records, with one initial queued selection.
 - `<dest>/log/entries/` is empty and its manifest records zero imported history; no root flat log exists.
-- `ls <dest>/.claude/agents/` lists exactly the four canonical role files.
+- `ls <dest>/.claude/agents/` lists all five canonical role files (`phase-planner.md`, `plan-reviewer.md`, `phase-coder.md`, `code-critic.md`, and `strategist.md`).
 - The destination’s kickoff directory contains `SKILL.md` plus `preflight.md`, `dispatch.md`, `primary.md`, `planning.md`, `implementation.md`, `acceptance.md`, `close.md` and `recovery.md`. Read the entry and each linked resource; confirm live relative links and explicit load-before-execution instructions for every normal, follow-up and recovery branch. Verify identical resource bytes through the Codex directory symlink.
 - `ls <dest>/.claude/skills/methodology/` contains `SKILL.md`.
 - `ls <dest>/.claude/skills/rule-one/` contains `SKILL.md`, and `<dest>/briefs/rule-one-diagnostic-learning.md` exists.
 - `ls <dest>/.claude/skills/stamp/` does **not** exist (we did not transfer it).
-- For each name in {kickoff, methodology, rule-one, learn, teach, roles, sweep, sweep-planning, sweep-coding, demo, treatise, plain, ask, refactor, discipline, mutate, docs}: `readlink <dest>/.agents/skills/<name>` returns `../../.claude/skills/<name>`, `test -L <dest>/.agents/skills/<name>` and `test -d <dest>/.agents/skills/<name>` both pass, and `<dest>/.agents/skills/<name>/SKILL.md` is reachable through the directory symlink.
+- For each name in {kickoff, methodology, rule-one, learn, teach, roles, strategist, sweep, sweep-planning, sweep-coding, demo, treatise, plain, ask, refactor, discipline, mutate, docs}: `readlink <dest>/.agents/skills/<name>` returns `../../.claude/skills/<name>`, `test -L <dest>/.agents/skills/<name>` and `test -d <dest>/.agents/skills/<name>` both pass, and `<dest>/.agents/skills/<name>/SKILL.md` is reachable through the directory symlink.
 - `<dest>/.claude/settings.json` sets `worktree.bgIsolation` to `none`; an explicitly requested worktree remains available.
 - `<dest>/bin/kickoff-config show` runs; `<dest>/bin/README.md` retains its universal entry but **not** the `### check-anonymization.sh` entry.
 - `<dest>/bin/kickoff-tree-id` and `<dest>/bin/kickoff-evidence` are executable; their behavioral tests pass.
 - `<dest>/bin/check-receipt` is executable and `<dest>/tests/test_check_receipt.py` passes; successful full gates retain a complete durable log and exact candidate/environment receipt; Python receipts identify the runtime selected by `<dest>/bin/python`, including its executable and base-executable identities, while dirty, changed-runtime, corrupt, non-`HEAD`, descriptor-error, and query-error pushes fail closed to the full gate.
 - `<dest>/bin/test-governance validate` passes against a destination-local `tests/proof-estate.yaml`; its frozen pre-reset baseline, disposition ledger, current inventory, witness ledger, and reset summary all agree; local reports contain no Starter values; pending baseline reviews are explicit and the qualified test supervisor sets no elapsed limit and reports incomplete outcomes separately, with their reason; the witness ledger holds no Starter receipt; and every applicable critical risk retains direct proof.
 - `<dest>/bin/mutate --changed-from HEAD` exits 0 and reports `measured` when the destination declares a mutation tool, or `unmeasured` with the declared reason when it declares none.
-- `<dest>/bin/lessons validate` and `<dest>/bin/check-catalogs` are executable and pass against the fresh destination (empty ledger, synced catalogs, one queued selection); a `.gitkeep` exists in each of `lessons/`, `lessons-archived/`, `user-actions/`, and `user-actions-archived/`, and no Starter ledger entries were copied into any of the four.
+- `<dest>/bin/lessons validate` and `<dest>/bin/check-catalogs` are executable and pass against the fresh destination (empty ledger, synced catalogs, one queued selection); a `.gitkeep` exists in each of `lessons/`, `lessons-archived/`, `user-actions/`, `user-actions-archived/`, and `plan/strategy/`, and no Starter ledger or strategy entries were copied into any of them.
 - Every executable `<dest>/bin/check` requires before it runs a gate is present and executable. Read the names from the `for evidence_executable in …` list in `<dest>/bin/check` itself and test each one; the list grows with the template, so a copy of it here would fall behind. This is the fastest way to catch an incomplete copy: `bin/check` fails closed on the first one missing, before any gate runs.
 - `<dest>/lib/agentic_starter/` exists and `<dest>/bin/execution-telemetry --help` runs; `<dest>/reports/execution/` carries `index.html`, `index-data.js`, and `assets/` and no dated directory, no `<dest>/EXECUTION_LOG.jsonl` was copied, and `<dest>/bin/check-execution-dashboards` reports `EXECUTION DASHBOARDS PASS (0 phases)` against the fresh archive.
 - `<dest>/bin/check-harness-parity` passes: one `.agents/skills/` mirror per canonical skill, no orphans, and one `.codex/agents/*.toml` per canonical role.
@@ -559,6 +559,13 @@ Last, ask whether a first `kickoff` could start:
 
 This is a reported check, not a gate, and it runs after the gate because it is the only step that makes real model calls. It can refuse for reasons a new repository cannot fix: a CLI that is not signed in, usage near a limit, a provider outage. Give its outcome in the final report in its own words, pass or refusal, and do not treat a refusal as a failed stamp. A refusal whose message names the seeded configuration is the case this step exists to catch, because without it the stamp reports success on a repository whose first phase cannot begin; put that refusal first among the things the operator needs to settle before `kickoff`. The receipt is written outside the destination and is not kept.
 
+### Step 8 — Automatic initial-plan strategist pass
+
+After `<dest>/bin/check all` passes and the initial scaffold commit is in place, check `<dest>/kickoff.yaml` for `strategist.auto_after_kickoff` (shipped default: `true`):
+
+- **When `strategist.auto_after_kickoff` is `true` and real product phases were drafted** (a seed brief or interactive interview produced concrete product phases — **not** a bare one-line description draft-stub scaffold whose `BRIEF.md` remains `status: draft` with a single placeholder phase): automatically invoke a fresh independent `strategist` sub-worker in `<dest>` following `<dest>/.claude/skills/strategist/SKILL.md` and `<dest>/policies/strategist.md` with `trigger: initial-plan`, so the user never has to run `/strategist` manually during setup. The strategist audits the newly drafted `plan/` against `<dest>/briefs/` and the scaffold (checking plan efficiency, shared-foundation-first ordering, phase right-sizing, fitness-function checks, and initial ready-phase parallelism/worktree feasibility), writes the baseline report under `<dest>/plan/strategy/<YYYY-MM-DD>-<slug>.md`, validates `<dest>/bin/multioperator validate --root <dest>` and bare `<dest>/bin/check all`, and commits any bounded `plan/` refinements as a separate local commit (do **not** push, since no remote is chosen yet). If the configured strategist venue is unreachable or fails preflight, report the exact failure cleanly and do not fail the stamp — the initial scaffold commit is already green.
+- **When skipped** (either because `strategist.auto_after_kickoff` is `false` or because this stamp produced only a bare draft-stub `BRIEF.md` and single placeholder phase): report the exact reason cleanly and note that strategist runs automatically once real phases begin delivering (and can be invoked directly via `/strategist <prompt>` or `$strategist <prompt>` whenever the operator wants to query or steer repository strategy).
+
 ## Report
 
 When the bootstrap finishes cleanly, report to the user:
@@ -567,11 +574,12 @@ When the bootstrap finishes cleanly, report to the user:
 - The project name, slug, primary language, and inferred surfaces.
 - That human-editable `kickoff.yaml` was seeded with same-harness lead-model routing and portable role budgets; model and effort are separate fields; `roles` edits model fields or applies the role policy’s presets without invoking a model; local telemetry stays under `.kickoff/`; and `bin/kickoff-config recommend-timeouts` proposes target-local recalibration.
 - Whether the kickoff preflight passed, or the message it refused with.
+- The automatic initial-plan strategist pass outcome: verdict, baseline `plan/strategy/` report path, any bounded `plan/` refinements committed locally (or why skipped, e.g., draft-stub scaffold, `auto_after_kickoff: false`, or unreachable venue).
 - The path to the new project's `BRIEF.md` (which the user should flesh out next) and `plan/phases/<first-id>.md` (which the user should review before `kickoff`'ing).
 - The recommended next steps:
   1. `cd <dest>`
   2. Read and edit `briefs/BRIEF.md` until it accurately describes the project.
-  3. Read and edit `plan/phases/<first-id>.md` if the inferred Phase 1 isn't what you want.
+  3. Read and edit `plan/phases/<first-id>.md` if the inferred Phase 1 isn't what you want (or run `/strategist <prompt>` / `$strategist <prompt>` whenever you want to query or steer repository strategy directly).
   4. Run `/kickoff` in Claude Code or `$kickoff` in Codex to start Phase 1.
 
 **The scaffold is committed; the remote is not chosen.** The new project starts with one initial commit and no upstream — the user decides where it lives.

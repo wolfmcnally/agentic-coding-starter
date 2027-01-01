@@ -549,8 +549,9 @@ Copy verbatim, then adapt project names and surface-specific build-gate commands
 - `.claude/agents/plan-reviewer.md`
 - `.claude/agents/phase-coder.md`
 - `.claude/agents/code-critic.md`
+- `.claude/agents/strategist.md`
 - `.codex/agents/*.toml`
-- `.agents/skills/{kickoff,methodology,rule-one,learn,teach,roles,sweep,sweep-planning,sweep-coding,demo,treatise,plain,ask,refactor,discipline,mutate,docs}` (directory symlinks → `../../.claude/skills/<name>`)
+- `.agents/skills/{kickoff,methodology,rule-one,learn,teach,roles,strategist,sweep,sweep-planning,sweep-coding,demo,treatise,plain,ask,refactor,discipline,mutate,docs}` (directory symlinks → `../../.claude/skills/<name>`)
 
 Port Rule One as one atomic methodology unit:
 
@@ -670,7 +671,7 @@ Before declaring the bootstrap complete, verify:
 - `bin/check-catalogs` accepts the initial definition/event graph with one queued selection and resolves every current-candidate internal Markdown link.
 - `log/entries/` is empty, its manifest declares zero imported history, and no flat root log exists.
 - `ls .claude/agents/` lists exactly the four canonical role files.
-- Each of `.claude/skills/{kickoff,methodology,rule-one,learn,teach,roles,sweep,sweep-planning,sweep-coding,demo,treatise,plain,ask,refactor,discipline,mutate,docs}/` contains `SKILL.md`, and each corresponding `.agents/skills/<name>` entry is a directory symlink to `../../.claude/skills/<name>`.
+- Each of `.claude/skills/{kickoff,methodology,rule-one,learn,teach,roles,strategist,sweep,sweep-planning,sweep-coding,demo,treatise,plain,ask,refactor,discipline,mutate,docs}/` contains `SKILL.md`, and each corresponding `.agents/skills/<name>` entry is a directory symlink to `../../.claude/skills/<name>`.
 - `briefs/rule-one-diagnostic-learning.md` exists alongside the Rule One skill.
 - `bin/lessons validate`, `bin/check-catalogs`, and their behavioral tests pass against the empty initial ledger and Phase 1 status table.
 - `bin/kickoff-config show` succeeds and `kickoff.yaml` contains valid `role_models`, `role_timeouts`, and `research_budgets` sections.
@@ -766,6 +767,7 @@ Bootstrap is complete when **all** of the following hold:
 [ ] .claude/skills/learn/SKILL.md exists (verbatim from template)
 [ ] .claude/skills/teach/SKILL.md exists (verbatim from template)
 [ ] .claude/skills/roles/SKILL.md exists (verbatim from template)
+[ ] .claude/skills/strategist/SKILL.md exists (verbatim from template)
 [ ] .claude/skills/sweep/SKILL.md exists (verbatim from template)
 [ ] .claude/skills/sweep-planning/SKILL.md exists (verbatim from template)
 [ ] .claude/skills/sweep-coding/SKILL.md exists (verbatim from template)
@@ -778,10 +780,10 @@ Bootstrap is complete when **all** of the following hold:
 [ ] .claude/skills/mutate/SKILL.md exists (verbatim from template)
 [ ] .claude/skills/docs/SKILL.md exists with its mirror and recipient-adapted manual/tooling
 [ ] .claude/skills/stamp/ does NOT exist (starter-only meta-skill)
-[ ] .claude/agents/{phase-planner,plan-reviewer,phase-coder,code-critic}.md
+[ ] .claude/agents/{phase-planner,plan-reviewer,phase-coder,code-critic,strategist}.md
     exist, adapted for this project
 [ ] .codex/agents/*.toml mirrors exist
-[ ] .agents/skills/{kickoff,methodology,rule-one,learn,teach,roles,sweep,sweep-planning,sweep-coding,demo,treatise,plain,ask,refactor,discipline,mutate,docs} exist as directory
+[ ] .agents/skills/{kickoff,methodology,rule-one,learn,teach,roles,strategist,sweep,sweep-planning,sweep-coding,demo,treatise,plain,ask,refactor,discipline,mutate,docs} exist as directory
     symlinks to ../../.claude/skills/<name> (the canonical skill directory)
 [ ] .agents/skills/stamp does NOT exist (starter-only, must not propagate)
 [ ] .claude/settings.json sets worktree.bgIsolation to none while explicit
@@ -792,9 +794,9 @@ Bootstrap is complete when **all** of the following hold:
     executable; full-tree/product identity, immutable command admission,
     configuration-bound preflight receipts, and run-scoped evidence tests pass
 [ ] bin/lessons and bin/check-catalogs are executable; a .gitkeep exists in
-    each of lessons/, lessons-archived/, user-actions/, and
-    user-actions-archived/, and none of the four carries an entry copied from
-    the template; ledger, document-link, and phase-lifecycle fitness tests pass
+    each of lessons/, lessons-archived/, user-actions/, user-actions-archived/,
+    and plan/strategy/, and none of them carries an entry copied from the
+    template; ledger, document-link, and phase-lifecycle fitness tests pass
 [ ] Every executable bin/check requires is present and executable. Read the
     names from the `for evidence_executable in` list in the new repo's own
     bin/check; the list grows with the template, so a copy of it here would
@@ -853,6 +855,11 @@ Bootstrap is complete when **all** of the following hold:
 [ ] No template-specific skills, briefs, or example code remain in the new
     repo (no example/, no .claude/skills/stamp/)
 [ ] ./bin/check all runs from outside the repo and passes on the seeded code
+[ ] When concrete product phases were drafted (seed brief, interview, or cold
+    retrofit) and strategist.auto_after_kickoff is true, the automatic
+    initial-plan strategist pass runs after the initial commit, seeds
+    plan/strategy/, and commits any bounded plan refinements locally without
+    requiring a manual strategist invocation
 [ ] First `kickoff` invocation (`/kickoff` in Claude Code; `$kickoff` in Codex)
     selects the initial queued phase, verifies its claim, appends its in-progress
     event and immutable START entry
