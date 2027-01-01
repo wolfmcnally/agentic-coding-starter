@@ -43,11 +43,11 @@ Dispatch a **new sub-worker** (never reuse an implementer's or phase orchestrato
 
 1. **Prefer a supported cross-harness or native sub-worker launcher** per [`policies/role-models.md`](../../../policies/role-models.md#optional-cross-harness-coordination) that honors the configured strategist model, effort, working directory, and generous timeout budget:
    - When `strategist.model` resolves to `neon` (`agy`):
-     - If the current host is Antigravity, launch a fresh independent sub-agent configured on `neon` at the configured effort.
+     - If the current host is Antigravity, launch a fresh independent sub-agent passing the explicit resolved model and effort selector (for example, `Gemini Neon (High)` for `neon` at `high` effort) — never pass `"inherit"` for an explicit pin, because inheriting silently drifts whenever the invoking session runs on a different model or effort.
      - If the current host is another harness with a supported external Antigravity launcher, launch a fresh independent `agy` worker on `neon` at the configured effort.
    - When `strategist.model` resolves to a direct CLI model (such as `gpt-6.3-astra`, `gpt-6.2-sol`, or `codex`):
      - Launch via a supported cross-harness launcher or `./bin/kickoff-config watch --role strategist ...` with the configured `role_timeouts.roles.strategist` clocks and `research_budgets.strategist`.
-   - When `strategist.model` is `default`: launch a fresh independent native sub-agent on the current session's model.
+   - When `strategist.model` is `default`: launch a fresh independent native sub-agent on the current session's model (the only case where `"inherit"` is permitted).
 2. **Fail honestly if the pinned venue is unreachable.** If the configured strategist model cannot be launched on the current host, report the exact missing venue/launcher and let the operator decide whether to adjust `strategist.model` via `./bin/kickoff-config set-strategist` or run on another host — never silently substitute another model.
 
 ## Step 3: Compose the sub-worker brief
