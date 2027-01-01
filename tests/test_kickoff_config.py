@@ -233,60 +233,73 @@ def test_scoped_edit_preserves_extensions_comments_and_timeouts(tmp_path: Path) 
     assert "effort: medium" in updated
 
     base = yaml.safe_load(updated)["role_models"]["default"]
-    # Independent oracle: role order is planner/reviewer/coder/critic.
+    # Independent oracle: OpenAI + Gemini presets (planner/reviewer/coder/critic).
     matrices = {
-        ("quality", "same-harness"): (("astra",) * 4, ("fable",) * 4),
+        ("quality", "same-harness"): (("gpt-6.3-astra",) * 4, ("gpt-6.3-astra",) * 2),
         ("balanced", "same-harness"): (
-            ("astra", "astra", "sol", "astra"),
-            ("fable", "fable", "opus", "fable"),
+            ("gpt-6.3-astra", "gpt-6.3-astra", "gpt-6.2-sol", "gpt-6.3-astra"),
+            ("gpt-6.3-astra",) * 2,
         ),
-        ("economy", "same-harness"): (("sol",) * 4, ("opus",) * 4),
-        ("quality", "cross-vendor"): (
-            ("astra", "fable", "astra", "fable"),
-            ("fable", "astra", "fable", "astra"),
-        ),
+        ("economy", "same-harness"): (("gpt-6.2-sol",) * 4, ("gpt-6.2-sol",) * 2),
+        ("quality", "cross-vendor"): (("gpt-6.3-astra",) * 4, ("gpt-6.3-astra",) * 2),
         ("balanced", "cross-vendor"): (
-            ("astra", "fable", "sol", "fable"),
-            ("fable", "astra", "opus", "astra"),
+            ("gpt-6.3-astra", "gpt-6.3-astra", "gpt-6.2-sol", "gpt-6.3-astra"),
+            ("gpt-6.3-astra",) * 2,
         ),
-        ("economy", "cross-vendor"): (
-            ("sol", "opus", "sol", "opus"),
-            ("opus", "sol", "opus", "sol"),
-        ),
+        ("economy", "cross-vendor"): (("gpt-6.2-sol",) * 4, ("gpt-6.2-sol",) * 2),
     }
-    # Independent oracle: the effort adopted per model for high-quality coding (As of 2026-10-07).
-    starting_effort = {"opus": "high", "sol": "high", "fable": "high", "astra": "high"}
-    for (preset, review), expected in matrices.items():
+    starting_effort = {"gpt-6.3-astra": "high", "gpt-6.2-sol": "high"}
+    for (preset, review), (codex_expected, agy_expected) in matrices.items():
         options = () if review == "same-harness" else ("--review", review)
         result = run_manager(config, "apply-preset", preset, *options)
         assert result.returncode == 0, result.stderr
         text = config.read_text()
         document = yaml.safe_load(text)
         assert document["role_models"]["default"] == base
-        for harness, models in zip(("codex", "claude"), expected, strict=True):
-            assert document["role_models"][harness] == {
-                role: {"model": model, "effort": starting_effort[model]}
-                for role, model in zip(
-                    ("planner", "reviewer", "coder", "critic"), models, strict=True
-                )
-            }
+        assert document["role_models"]["codex"] == {
+            role: {"model": model, "effort": starting_effort[model]}
+            for role, model in zip(
+                ("planner", "reviewer", "coder", "critic"), codex_expected, strict=True
+            )
+        }
+        assert document["role_models"]["agy"] == {
+            role: {"model": model, "effort": starting_effort[model]}
+            for role, model in zip(("reviewer", "critic"), agy_expected, strict=True)
+        }
         assert 'quoted: "keep me" # preserve this comment' in text
         assert text.split("role_timeouts:", 1)[1] == timeout_block
         assert "# role comment" in text
         assert 'model: "' in text
         assert "Delegated resolution for this harness" in result.stdout
+    shipped_models = {
+        "default": {
+            role: {"model": "default"} for role in ("planner", "reviewer", "coder", "critic")
+        },
+        "agy": {
+            "reviewer": {"model": "gpt-6.3-astra", "effort": "high"},
+            "critic": {"model": "gpt-6.3-astra", "effort": "high"},
+        },
+        "codex": {
+            role: {"model": "gpt-6.3-astra", "effort": "high"}
+            for role in ("planner", "reviewer", "coder", "critic")
+        },
+    }
     assert run_manager(config, "reset", "models").returncode == 0
-    seed_models = yaml.safe_load(SEED_CONFIG.read_text())["role_models"]
-    assert yaml.safe_load(config.read_text())["role_models"] == seed_models
-    assert list(yaml.safe_load(config.read_text())["role_models"]) == list(seed_models)
-    # The shipped pins are each provider's lead coding model; the quality preset is not them.
-    explicit = run_manager(config, "apply-preset", "quality", "--review", "same-harness")
+    assert yaml.safe_load(config.read_text())["role_models"] == shipped_models
+    assert list(yaml.safe_load(config.read_text())["role_models"]) == list(shipped_models)
+    explicit = run_manager(config, "apply-preset", "economy", "--review", "same-harness")
     assert explicit.returncode == 0, explicit.stderr
-    assert yaml.safe_load(config.read_text())["role_models"] != seed_models
+    assert yaml.safe_load(config.read_text())["role_models"] != shipped_models
     config.unlink()
     assert run_manager(config, "reset", "all").returncode == 0
-    assert yaml.safe_load(config.read_text())["role_models"] == seed_models
-    assert list(yaml.safe_load(config.read_text())["role_models"]) == list(seed_models)
+    reset_doc = yaml.safe_load(config.read_text())
+    assert reset_doc["role_models"] == shipped_models
+    assert list(reset_doc["role_models"]) == list(shipped_models)
+    assert reset_doc["strategist"] == {
+        "auto_after_kickoff": True,
+        "model": "neon",
+        "effort": "high",
+    }
 
 
 def test_invalid_edit_is_atomic(tmp_path: Path) -> None:
@@ -849,6 +862,30 @@ def _assert_primary_routing_and_usage(tmp_path: Path) -> None:
         "inline",
         "inline",
     ]
+    assert routed["primary_model"] == "gpt-6.3-astra"
+    assert [routed["roles"][r]["model"] for r in ("reviewer", "critic")] == [
+        "neon",
+        "neon",
+    ]
+    agy_routed = workflow.resolve(document, "agy")
+    assert agy_routed["primary_model"] == "neon"
+    assert [agy_routed["roles"][r]["model"] for r in ("reviewer", "critic")] == [
+        "gpt-6.3-astra",
+        "gpt-6.3-astra",
+    ]
+    for eligible_codex in ("gpt-6.2-sol", "astra", "sol"):
+        assert workflow.resolve(document, "codex", eligible_codex)["mode"] == "primary"
+    config["allowed_harnesses"] = ["codex"]
+    assert workflow.resolve(document, "codex")["roles"]["reviewer"]["model"] == "gpt-6.3-astra"
+    # Supported-but-deprecated claude + codex routing still validates when explicitly configured.
+    config["allowed_harnesses"] = ["codex", "claude"]
+    config["primary_models"] = {"codex": "sol", "claude": "opus"}
+    config["eligible_primary_models"] = ["opus", "sol", "fable", "astra"]
+    config["adviser_models"] = {
+        "codex": {"reviewer": ["opus"], "critic": ["opus"]},
+        "claude": {"reviewer": ["sol"], "critic": ["sol"]},
+    }
+    routed = workflow.resolve(document, "codex")
     assert routed["primary_model"] == "sol"
     assert [routed["roles"][r]["model"] for r in ("reviewer", "critic")] == [
         "opus",
@@ -857,9 +894,6 @@ def _assert_primary_routing_and_usage(tmp_path: Path) -> None:
     assert workflow.resolve(document, "claude")["primary_model"] == "opus"
     for escalation, harness in (("astra", "codex"), ("fable", "claude")):
         assert workflow.resolve(document, harness, escalation)["mode"] == "primary"
-    config["allowed_harnesses"] = ["codex"]
-    assert workflow.resolve(document, "codex")["roles"]["reviewer"]["model"] == "sol"
-    config["allowed_harnesses"] = ["codex", "claude"]
     assert workflow.resolve(document, "codex", "terra")["mode"] == "delegated"
     config["mode"] = "primary"
     with pytest.raises(workflow.WorkflowError, match="eligible"):
@@ -1762,3 +1796,62 @@ def test_invoking_harness_is_named_by_its_own_marker_and_bound_at_init(
             assert checked.returncode != 0 and refusal in checked.stderr, (
                 "RECEIPT ACCEPTED BY ANOTHER INVOKING HARNESS"
             )
+
+
+def test_strategist_config_toggle_pins_and_command_rendering(tmp_path: Path) -> None:
+    config = tmp_path / "kickoff.yaml"
+    config.write_text((ROOT / "kickoff.yaml").read_text())
+    shown = run_manager(config, "show", "strategist")
+    assert shown.returncode == 0, shown.stderr
+    assert "auto_after_kickoff: true" in shown.stdout, "STRATEGIST AUTO DEFAULT LOST"
+    assert "model=neon" in shown.stdout and "effort=high" in shown.stdout
+    assert "hard=3600s idle=1200s" in shown.stdout
+
+    disabled = run_manager(
+        config,
+        "set-strategist",
+        "auto_after_kickoff=false",
+        "model=gpt-6.3-astra",
+        "effort=high",
+    )
+    assert disabled.returncode == 0, disabled.stderr
+    updated = yaml.safe_load(config.read_text())
+    assert updated["strategist"] == {
+        "auto_after_kickoff": False,
+        "model": "gpt-6.3-astra",
+        "effort": "high",
+    }, "STRATEGIST SETTINGS DID NOT PERSIST"
+
+    saved = config.read_bytes()
+    bad = run_manager(config, "set-strategist", "auto_after_kickoff=maybe")
+    assert bad.returncode == 2 and config.read_bytes() == saved, (
+        "INVALID STRATEGIST TOGGLE WAS ACCEPTED OR CORRUPTED CONFIG"
+    )
+
+    rendered = run_manager(
+        config,
+        "render-command",
+        "--json",
+        *routing_arguments(
+            tmp_path,
+            venue="codex",
+            model="gpt-6.3-astra",
+            effort="high",
+            role="strategist",
+        ),
+    )
+    assert rendered.returncode == 0, rendered.stderr
+    command = json.loads(rendered.stdout)
+    assert command[command.index("-s") + 1] == "workspace-write", (
+        "STRATEGIST LOST PLAN WRITE POSTURE"
+    )
+    assert "gpt-6.3-astra" in command
+    assert "budget is 12 queries" in command[-1]
+
+    restored = run_manager(config, "reset", "strategist")
+    assert restored.returncode == 0, restored.stderr
+    assert yaml.safe_load(config.read_text())["strategist"] == {
+        "auto_after_kickoff": True,
+        "model": "neon",
+        "effort": "high",
+    }, "STRATEGIST RESET LOST SHIPPED DEFAULTS"

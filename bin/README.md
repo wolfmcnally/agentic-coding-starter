@@ -262,28 +262,22 @@ Run it at the start of release preparation and again immediately before each tag
 
 ### `kickoff-config` — human-editable `kickoff` configuration and enforcement
 
-Validates and safely edits repo-root `kickoff.yaml`, whose `role_models`,
-`role_timeouts`, `research_budgets`, and `run_budgets` sections hold separate
-model/effort fields, execution budgets, per-role originating-search budgets,
-and the per-phase self-resume budget. Round-trip YAML
-handling preserves human comments and extension data. The manager also owns
-fail-closed real-read venue preflight and its config-bound receipt, generated cross-harness commands, strict
-review-output schemas, immutable role-attempt registration, progress-aware
-supervision, fresh-artifact enforcement, exact execution spans, and
-evidence-based timeout recommendations. A Python script run via `uv` with
-PEP 723 `ruamel.yaml`. Governed by
-[`policies/role-models.md`](../policies/role-models.md),
-[`policies/role-timeouts.md`](../policies/role-timeouts.md),
-[`policies/research-authority.md`](../policies/research-authority.md),
-[`policies/execution-telemetry.md`](../policies/execution-telemetry.md), and
-[`policies/fail-closed-resume.md`](../policies/fail-closed-resume.md).
+Validates and safely edits repo-root `kickoff.yaml`, whose `workflow`, `strategist`, `role_models`, `role_timeouts`, `research_budgets`, and `run_budgets` sections hold authority routing, strategist settings (`auto_after_kickoff`, `model`, `effort`), separate model/effort fields, execution budgets, per-role originating-search budgets, and the per-phase self-resume budget. Round-trip YAML handling preserves human comments and extension data. The manager also owns fail-closed real-read venue preflight and its config-bound receipt, generated cross-harness commands, strict review-output schemas, immutable role-attempt registration, progress-aware supervision, fresh-artifact enforcement, exact execution spans, and evidence-based timeout recommendations. A Python script run via `uv` with PEP 723 `ruamel.yaml`. Governed by [`policies/role-models.md`](../policies/role-models.md), [`policies/strategist.md`](../policies/strategist.md), [`policies/role-timeouts.md`](../policies/role-timeouts.md), [`policies/research-authority.md`](../policies/research-authority.md), [`policies/execution-telemetry.md`](../policies/execution-telemetry.md), and [`policies/fail-closed-resume.md`](../policies/fail-closed-resume.md).
 
 ```bash
 ./bin/kickoff-config show
 ```
 
 ```bash
-./bin/kickoff-config set-models codex reviewer.model=opus reviewer.effort=high critic.model=opus critic.effort=high
+./bin/kickoff-config show strategist
+```
+
+```bash
+./bin/kickoff-config set-strategist auto_after_kickoff=false
+```
+
+```bash
+./bin/kickoff-config set-models codex coder.model=gpt-6.2-sol coder.effort=high
 ```
 
 ```bash
@@ -292,7 +286,7 @@ PEP 723 `ruamel.yaml`. Governed by
 ./bin/kickoff-config reset models
 ```
 
-Presets replace all concrete harness role pins while preserving the base layer, comments and other sections; omitted review mode is same-harness. Shipped defaults use auto mode and cross-provider advice. The [role policy](../policies/role-models.md#authority-providers-and-graceful-fallback) owns the matrix. These editing operations make no model call, so an unavailable model can be replaced before retrying fail-closed preflight.
+Presets update the OpenAI/Gemini role pins (`gpt-6.3-astra`, `gpt-6.2-sol`, and `neon` for cross-vendor Codex advice) while preserving the base layer, comments and other sections; omitted review mode is same-harness. Shipped defaults use auto mode with OpenAI and Gemini models (`agy: neon`, `codex: gpt-6.3-astra`) and cross-vendor advice, plus `strategist` (`auto_after_kickoff: true`, `model: neon`, `effort: high`). Legacy Anthropic selectors remain supported but deprecated. The [role policy](../policies/role-models.md#authority-providers-and-graceful-fallback) owns the matrix. These editing operations make no model call, so an unavailable model can be replaced before retrying fail-closed preflight.
 
 Watcher diagnostics distinguish requested `model`/`effort` from optional `harness_version`, `observed_model`, `observed_effort`, and `observation_errors`. Missing observations render as `unreported`; provider aliases and auxiliary usage maps are not evidence of a changed request. See [reporting semantics](../policies/role-models.md#end-block-reporting).
 

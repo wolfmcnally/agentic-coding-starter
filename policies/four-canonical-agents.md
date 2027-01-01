@@ -22,7 +22,9 @@ The approval verdicts, role delegation, stable blocking-finding ledger and conve
 
 The methodology's orchestrator (`kickoff`) delegates one phase of work to four specialist agents. All authorized methodology work instead uses [primary one-shot implementation](review-lanes.md#methodology-improvements-primary-one-shot-with-delivery-authority). Their names are load-bearing: `kickoff` invokes them by name. A typo silently breaks the orchestration.
 
-## The four roles
+## The four intra-phase roles (and the fifth canonical role)
+
+The four intra-phase roles below operate inside a single phase's `kickoff` cycle. A fifth canonical role, **`strategist`** (`.claude/agents/strategist.md`, mirrored by `.codex/agents/strategist.toml`), operates *between* phases — invoked automatically after `kickoff` finishes delivery by default (toggleable via `strategist.auto_after_kickoff` in `kickoff.yaml`) and on demand via `/strategist [<prompt>]` or `$strategist [<prompt>]`. See [`strategist.md`](strategist.md) for its custody boundaries, ready-phase parallelism and worktree-merge assessment, and durable report contract under `plan/strategy/`.
 
 | Role            | Canonical file                                        | Tools allowed                                     | Writes code |
 | --------------- | ----------------------------------------------------- | ------------------------------------------------- | ----------- |
@@ -147,10 +149,10 @@ These bounds are deliberate. The methodology assumes a human in the loop ([`huma
 
 **Plan growth is an earlier stop signal.** Before another plan-review dispatch, the deterministic pre-review checker measures the exact artifact history. A plan over 600 lines, a one-round increase greater than one third, or the second growth event stops the loop. Remove redundant explanation before proposing decomposition or re-scoping to the operator; neither the size limit nor model reputation authorizes a split. A review finding that introduces a mechanism outside the phase's named scope is routed to that same operator decision instead of being handed back as another planner revision. These plan-only bounds do not shorten the code-review convergence lease above.
 
-## Adding a fifth agent
+## Adding a project-specific agent
 
-This policy does not forbid project-specific agents — a project may add a `database-migration-reviewer` or an `audio-perceptual-judge` agent as needed. But:
+This policy does not forbid project-specific agents beyond the five canonical roles (`phase-planner`, `plan-reviewer`, `phase-coder`, `code-critic`, and `strategist`) — a project may add a `database-migration-reviewer` or an `audio-perceptual-judge` agent as needed. But:
 
-- The fifth agent must not replace one of the four canonical roles.
-- `kickoff` does not invoke it automatically. Either the fifth agent is called from a different skill, or `kickoff` is customized for the project to call it at a specific point in the cycle.
+- The project-specific agent must not replace one of the five canonical roles.
+- `kickoff` does not invoke it automatically. Either the project-specific agent is called from a different skill, or `kickoff` is customized for the project to call it at a specific point in the cycle.
 - Its name should be unambiguous (e.g., `migration-reviewer`, not `reviewer`).

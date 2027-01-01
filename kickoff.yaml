@@ -9,26 +9,33 @@ version: 1
 # Authority and deployment selection; explicit pins describe the invoking model.
 workflow:
   mode: auto
-  primary_models: {claude: opus, codex: sol}
-  eligible_primary_models: [opus, sol, fable, astra]
+  primary_models: {agy: neon, codex: gpt-6.3-astra}
+  eligible_primary_models: [neon, gpt-6.3-astra, gpt-6.2-sol, astra, sol]
   review_preference: cross-vendor
   adviser_models:
-    claude:
-      reviewer: [sol]
-      critic: [sol]
+    agy:
+      reviewer: [gpt-6.3-astra]
+      critic: [gpt-6.3-astra]
     codex:
-      reviewer: [opus]
-      critic: [opus]
-  allowed_harnesses: [claude, codex]
+      reviewer: [neon]
+      critic: [neon]
+  allowed_harnesses: [agy, codex]
   targets: {}
+
+# Post-kickoff and on-demand strategist configuration.
+# Set auto_after_kickoff: false to disable default strategist invocation after kickoff ends.
+strategist:
+  auto_after_kickoff: true
+  model: neon
+  effort: high
 
 # Optional project- or harness-specific keys may be added here. The current
 # manager preserves unknown extension data without interpreting it.
 extensions: {}
 
-# Delegated role defaults. Primary mode plans/codes inline and prefers cross-provider advice.
-# Which model and implied harness runs each canonical role. A harness section
-# overrides `default` when that harness orchestrates kickoff.
+# Delegated role defaults and primary-mode adviser efforts.
+# Which model and implied harness runs each intra-phase role when delegated.
+# A harness section overrides `default` when that harness orchestrates kickoff.
 role_models:
   default:
     planner:
@@ -39,46 +46,42 @@ role_models:
       model: default
     critic:
       model: default
-  claude:
-    planner:
-      model: opus
-      effort: high
+  agy:
     reviewer:
-      model: opus
-      effort: high
-    coder:
-      model: opus
+      model: gpt-6.3-astra
       effort: high
     critic:
-      model: opus
+      model: gpt-6.3-astra
       effort: high
   codex:
     planner:
-      model: sol
+      model: gpt-6.3-astra
       effort: high
     reviewer:
-      model: sol
+      model: gpt-6.3-astra
       effort: high
     coder:
-      model: sol
+      model: gpt-6.3-astra
       effort: high
     critic:
-      model: sol
+      model: gpt-6.3-astra
       effort: high
 
 # Per-role originating-search budgets. Retrieval of resources already named in
-# an approved plan or brief is not charged here. Planner and reviewer may
-# originate research; coder and critic are retrieval-only. Installed MCP
-# servers and plugins remain available unless a project or phase narrows them.
+# an approved plan or brief is not charged here. Planner, reviewer, and
+# strategist may originate research; coder and critic are retrieval-only.
+# Installed MCP servers and plugins remain available unless a project or phase
+# narrows them.
 research_budgets:
   planner: 12
   reviewer: 6
   coder: 0
   critic: 0
+  strategist: 12
 
 # Per-invocation execution budgets. These are hang guards, not performance
-# targets. Every venue is bounded by the same three clocks. Target repos may
-# recalibrate the clocks from their own local telemetry.
+# targets. Every venue is bounded by the same three clocks with no turn limits.
+# Target repos may recalibrate the clocks from their own local telemetry.
 role_timeouts:
   first_event_timeout_seconds: 120
   minimum_samples_for_recalibration: 30
@@ -104,6 +107,11 @@ role_timeouts:
       idle_timeout_seconds: 600
       hard_floor_seconds: 2700
       idle_floor_seconds: 600
+    strategist:
+      hard_timeout_seconds: 3600
+      idle_timeout_seconds: 1200
+      hard_floor_seconds: 3600
+      idle_floor_seconds: 1200
 
 # Per-phase self-resume budget between operator contacts — the runtime
 # doctrine's "small budget" (policies/fail-closed-resume.md). Any operator

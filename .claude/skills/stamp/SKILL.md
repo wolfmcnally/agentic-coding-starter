@@ -47,8 +47,8 @@ Before changing anything, verify:
 
 1. **Source repo invariants.** This repo (the template) is itself in a healthy state. Specifically:
    - `AGENTS.md` is a regular file and top-level `CLAUDE.md` is absent.
-   - `.claude/agents/` contains exactly `phase-planner.md`, `plan-reviewer.md`, `phase-coder.md`, `code-critic.md`.
-   - Each universal skill in `{kickoff, methodology, rule-one, learn, teach, roles, sweep, sweep-planning, sweep-coding, demo, treatise, plain, ask, refactor, discipline, mutate, docs}` has a `.claude/skills/<name>/SKILL.md`.
+   - `.claude/agents/` contains `phase-planner.md`, `plan-reviewer.md`, `phase-coder.md`, `code-critic.md`, and `strategist.md`.
+   - Each universal skill in `{kickoff, methodology, rule-one, learn, teach, roles, strategist, sweep, sweep-planning, sweep-coding, demo, treatise, plain, ask, refactor, discipline, mutate, docs}` has a `.claude/skills/<name>/SKILL.md`.
    - `.claude/settings.json` exists and sets `worktree.bgIsolation` to `none`.
    - `bin/kickoff-config` exists and is executable.
    - `bin/kickoff-tree-id` and `bin/kickoff-evidence` exist and are executable.
@@ -150,6 +150,7 @@ Follow [`briefs/agentic-bootstrap.md` §3](../../../briefs/agentic-bootstrap.md)
   docs/                   # Shared documentation baseline pins/catalog; policies/docs.md
   policies/
   plan/
+    strategy/             # (append-only strategist reports — .gitkeep only; policies/strategist.md)
   bin/
   lib/
   tests/
@@ -161,6 +162,7 @@ Follow [`briefs/agentic-bootstrap.md` §3](../../../briefs/agentic-bootstrap.md)
   .claude/skills/learn/
   .claude/skills/teach/
   .claude/skills/roles/
+  .claude/skills/strategist/
   .claude/skills/sweep/
   .claude/skills/sweep-planning/
   .claude/skills/sweep-coding/
@@ -174,8 +176,8 @@ Follow [`briefs/agentic-bootstrap.md` §3](../../../briefs/agentic-bootstrap.md)
   .claude/skills/docs/
   .claude/agents/
   .codex/agents/
-  .agents/skills/         # (kickoff, methodology, rule-one, learn, teach, roles, sweep, sweep-planning, sweep-coding,
-                          #  demo, treatise, plain, ask, refactor, discipline, mutate, docs
+  .agents/skills/         # (kickoff, methodology, rule-one, learn, teach, roles, strategist, sweep, sweep-planning,
+                          #  sweep-coding, demo, treatise, plain, ask, refactor, discipline, mutate, docs
                           #  added as directory symlinks in Step 2)
   lessons/                # (empty ledger — .gitkeep only; policies/lessons.md)
   lessons-archived/       # (empty — .gitkeep only)
@@ -246,12 +248,12 @@ Everything else under those surfaces is eligible for the adopted universal bundl
 **Load-bearing members — a floor, not a ceiling.** The denylist above is the authority for what to copy; this list names members whose absence is known to break the destination, so a copy that omits any of them is wrong regardless of how the copy was performed. It is not exhaustive and does not need to be.
 
 - `lib/agentic_starter/workflow.py` and `lib/agentic_starter/advisory.py` — primary routing, usage checks, advisory evidence, and phase-wide pass limits
-- Every universal skill: `.claude/skills/kickoff/SKILL.md`, `.claude/skills/methodology/SKILL.md`, `.claude/skills/rule-one/SKILL.md`, `.claude/skills/learn/SKILL.md`, `.claude/skills/teach/SKILL.md`, `.claude/skills/roles/SKILL.md`, `.claude/skills/sweep/SKILL.md`, `.claude/skills/sweep-planning/SKILL.md`, `.claude/skills/sweep-coding/SKILL.md`, `.claude/skills/demo/SKILL.md`, `.claude/skills/treatise/SKILL.md`, `.claude/skills/plain/SKILL.md`, `.claude/skills/ask/SKILL.md`, `.claude/skills/refactor/SKILL.md`, `.claude/skills/discipline/SKILL.md` (copy the whole skill directory, including `references/`), `.claude/skills/mutate/SKILL.md`, `.claude/skills/docs/SKILL.md`
+- Every universal skill: `.claude/skills/kickoff/SKILL.md`, `.claude/skills/methodology/SKILL.md`, `.claude/skills/rule-one/SKILL.md`, `.claude/skills/learn/SKILL.md`, `.claude/skills/teach/SKILL.md`, `.claude/skills/roles/SKILL.md`, `.claude/skills/strategist/SKILL.md`, `.claude/skills/sweep/SKILL.md`, `.claude/skills/sweep-planning/SKILL.md`, `.claude/skills/sweep-coding/SKILL.md`, `.claude/skills/demo/SKILL.md`, `.claude/skills/treatise/SKILL.md`, `.claude/skills/plain/SKILL.md`, `.claude/skills/ask/SKILL.md`, `.claude/skills/refactor/SKILL.md`, `.claude/skills/discipline/SKILL.md` (copy the whole skill directory, including `references/`), `.claude/skills/mutate/SKILL.md`, `.claude/skills/docs/SKILL.md`
 - The complete `.claude/skills/kickoff/` directory: entry plus `preflight.md`, `dispatch.md`, `primary.md`, `planning.md`, `implementation.md`, `acceptance.md`, `close.md` and `recovery.md`. Keep every resource directly linked with its read-before-execution condition.
 - `.claude/settings.json` (an explicitly requested worktree stays available; only implicit background worktree isolation is disabled)
-- The four canonical agents and their Codex mirrors: `.claude/agents/phase-planner.md`, `.claude/agents/plan-reviewer.md`, `.claude/agents/phase-coder.md`, `.claude/agents/code-critic.md`; `.codex/agents/phase-planner.toml`, `.codex/agents/plan-reviewer.toml`, `.codex/agents/phase-coder.toml`, `.codex/agents/code-critic.toml`
-- Every file under `policies/` except the starter-only entry above
-- `briefs/methodology.md` and `briefs/rule-one-diagnostic-learning.md` (the methodology and its ambient diagnostic-learning discipline are universal), `briefs/agentic-bootstrap.md` (so the next bootstrap from this project is possible), `briefs/cross-agent-invocation.md` (the cross-CLI invocation BCPs that `policies/role-models.md` cites), `briefs/incremental-orchestration.md` (candidate-bound review, revision, verification, and protocol-recovery design), `briefs/deterministic-orchestration-control-plane.md` (implemented command authority, real-read venue qualification, dual identity, append-only log custody, and bounded deterministic repair), `briefs/deterministic-orchestration.md` (draft: decision criteria for a deterministic kickoff loop once every supported harness has a parity workflow primitive), `briefs/harness-self-improvement.md` (the two-tier improvement flywheel the lessons ledger, `sweep`, and the transfer skills implement), `briefs/session-context-compaction.md` (managing harness compaction during long orchestration runs), `briefs/mini-method.md` (the minimal subset the derived project can hand to its own small sub-projects), `briefs/test-suite-value-governance.md` (the universal proof-estate and fast-feedback design), `briefs/refactoring-methodology.md` (the method and dated sources behind the `refactor` skill), and `briefs/multi-operator-collaboration.md` (draft: conflict-free layout and phase identity for several operators sharing one project)
+- The five canonical agents and their Codex mirrors: `.claude/agents/phase-planner.md`, `.claude/agents/plan-reviewer.md`, `.claude/agents/phase-coder.md`, `.claude/agents/code-critic.md`, `.claude/agents/strategist.md`; `.codex/agents/phase-planner.toml`, `.codex/agents/plan-reviewer.toml`, `.codex/agents/phase-coder.toml`, `.codex/agents/code-critic.toml`, `.codex/agents/strategist.toml`
+- Every file under `policies/` except the starter-only entry above (including `policies/strategist.md`)
+- `briefs/methodology.md`, `briefs/strategist-role.md`, and `briefs/rule-one-diagnostic-learning.md` (the methodology, strategist oversight, and ambient diagnostic-learning discipline are universal), `briefs/agentic-bootstrap.md` (so the next bootstrap from this project is possible), `briefs/cross-agent-invocation.md` (the cross-CLI invocation BCPs that `policies/role-models.md` cites), `briefs/incremental-orchestration.md` (candidate-bound review, revision, verification, and protocol-recovery design), `briefs/deterministic-orchestration-control-plane.md` (implemented command authority, real-read venue qualification, dual identity, append-only log custody, and bounded deterministic repair), `briefs/deterministic-orchestration.md` (draft: decision criteria for a deterministic kickoff loop once every supported harness has a parity workflow primitive), `briefs/harness-self-improvement.md` (the two-tier improvement flywheel the lessons ledger, `sweep`, and the transfer skills implement), `briefs/session-context-compaction.md` (managing harness compaction during long orchestration runs), `briefs/mini-method.md` (the minimal subset the derived project can hand to its own small sub-projects), `briefs/test-suite-value-governance.md` (the universal proof-estate and fast-feedback design), `briefs/refactoring-methodology.md` (the method and dated sources behind the `refactor` skill), and `briefs/multi-operator-collaboration.md` (draft: conflict-free layout and phase identity for several operators sharing one project)
 - `.githooks/pre-push` (optional hook; it reuses only an exact verified full-gate receipt and otherwise delegates to the canonical gate; inert until explicitly installed)
 - The toolchain entry points `bin/setup`, `bin/test`, `bin/check`, `bin/check-receipt`, `bin/test-governance`, and `bin/mutate` (adapted together in Step 5), plus `bin/install-hooks`, `bin/check-hooks-installed` and `bin/check-release-worktrees` (verbatim)
 - `bin/_python-toolchain` and `bin/python` for a Python target (adapted in Step 5; omit both when Python is not a deliverable runtime)
@@ -281,6 +283,7 @@ ln -s ../../.claude/skills/rule-one    .agents/skills/rule-one
 ln -s ../../.claude/skills/learn       .agents/skills/learn
 ln -s ../../.claude/skills/teach       .agents/skills/teach
 ln -s ../../.claude/skills/roles       .agents/skills/roles
+ln -s ../../.claude/skills/strategist  .agents/skills/strategist
 ln -s ../../.claude/skills/sweep       .agents/skills/sweep
 ln -s ../../.claude/skills/sweep-planning .agents/skills/sweep-planning
 ln -s ../../.claude/skills/sweep-coding .agents/skills/sweep-coding
@@ -325,7 +328,7 @@ Author these afresh, using the gathered configuration:
     - `## Project surfaces` — describe the deliverable (path, what language, what the example or seed code is). When `project_isolation` is on, the surface is `project/`; when off, name the sibling deliverable directories.
     - `## Project conventions` — language, tooling, build-gate command shape for this project.
     - `## Model & review venue` — describe `kickoff.yaml` as the human-editable source for separate model/effort fields and execution budgets; `roles` is an optional validated editor; the shipped default is same-harness roles on each provider's lead coding model, with quality/balanced/economy presets and explicit cross-vendor review defined in the role policy. Governed by the two role policies.
-    - `## Project-specific skills` — if the new project carries any skills beyond the universal set (`kickoff`, `methodology`, `rule-one`, `learn`, `teach`, `roles`, `sweep`, `sweep-planning`, `sweep-coding`, `demo`, `treatise`, `plain`, `ask`, `refactor`, `discipline`, `mutate`, `docs`), list them here. For most fresh projects, this section is empty (or omitted).
+    - `## Project-specific skills` — if the new project carries any skills beyond the universal set (`kickoff`, `methodology`, `rule-one`, `learn`, `teach`, `roles`, `strategist`, `sweep`, `sweep-planning`, `sweep-coding`, `demo`, `treatise`, `plain`, `ask`, `refactor`, `discipline`, `mutate`, `docs`), list them here. For most fresh projects, this section is empty (or omitted).
   - Preserve the introductory paragraph that explains the two-zone contract; it is informational and lives outside both markers. Adjust only its `stamp`-specific wording: the destination is not a template, so the zones are described as written-for-this-project and carried-from-the-template rather than as things `stamp` does.
 
 - **Constitution:** create only the regular primary `AGENTS.md`, no top-level `CLAUDE.md` file or symlink. Apply the installed-Claude version gate and report instruction loading separately under `policies/multi-operator-migration.md` §7; do not install or change settings.

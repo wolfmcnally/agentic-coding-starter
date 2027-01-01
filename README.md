@@ -46,7 +46,9 @@ The repository runs its checks against the exact implementation the primary acce
 
 The root [candidate-partition.yaml](candidate-partition.yaml) distinguishes implementation-affecting files from bookkeeping. Administrative updates preserve review evidence for unchanged implementation, while both close gates and complete-tree delivery checks remain required.
 
-### 4. Learn
+### 4. Strategize and learn
+
+After each `kickoff` delivery finishes, a fresh `strategist` sub-worker runs automatically by default (controlled by `strategist.auto_after_kickoff` in `kickoff.yaml`, and also invocable on demand via `/strategist <prompt>` or `$strategist <prompt>`). It audits delivered ground truth against project briefs and intent, evaluates whether ready phases can run concurrently in isolated git worktrees (merged by the orchestrator) or should be serialized, records an append-only report and watch list under `plan/strategy/`, and commits any bounded `plan/` corrections cleanly on top while staying read-only on product code.
 
 The log records what happened. When an assumption is corrected, work fails, or a result is surprising, Rule One diagnoses the cause before turning it into a reusable lesson. Later maintenance passes can fold recurring lessons into the methodology, revise stale guidance, or remove rules that no longer earn their keep.
 
@@ -156,7 +158,8 @@ These are the other commands most users will reach for:
 |---|---|
 | `/methodology` | Explains the full methodology or helps scope a new project. |
 | `/demo` | Walks through an approved user demo one visible step at a time. |
-| `/roles` | Shows or changes which model and harness perform each review role. |
+| `/roles` | Shows or changes which OpenAI/Gemini model and effort perform each role, or toggles post-kickoff strategist invocation. |
+| `/strategist` | Invokes a fresh independent strategist sub-worker to audit ground truth against intent, evaluate ready-phase parallelism and worktree merging, update `plan/strategy/` reports, and apply bounded `plan/` corrections. |
 | `/learn` | Assesses another repository for practices worth adopting here. |
 | `/teach` | Assesses which practices from this repository should move to another one. |
 | `/sweep` | Reviews accumulated policies, briefs, skills, and lessons for maintenance. |
@@ -189,6 +192,7 @@ The [project guidance](AGENTS.md#project-specific-skills) lists the full skill s
 - [Wolf's Agentic Coding Starter Kit: An introduction](briefs/methodology-treatise.md) is the general explanation of the repository and its principles.
 - [The product brief](briefs/BRIEF.md) defines what this Starter Kit provides, who it is for, and its acceptance criteria.
 - [The methodology](briefs/methodology.md) gives the complete eleven-step process and operating doctrine.
+- [The strategist role](briefs/strategist-role.md) explains inter-phase oversight, ready-phase parallelism and worktree merging, and durable repo-backed strategy reports.
 - [The bootstrap brief](briefs/agentic-bootstrap.md) documents how `stamp` creates and adapts a project.
 - [The mini-method brief](briefs/mini-method.md) carries the minimal `AGENTS.md` for projects that do not need the whole methodology.
 - [The project guidance](AGENTS.md) contains the complete brief and policy catalogs, project conventions, and agent instructions.

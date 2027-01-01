@@ -24,25 +24,28 @@ INVOKING_HARNESSES = ("claude", "codex", "agy")
 DIRECT_HARNESSES = ("claude", "codex")
 BUILTIN_PROVIDERS = {"claude": "anthropic", "codex": "openai", "agy": "antigravity"}
 BUILTIN_TARGETS = {
+    "gpt-6.3-astra": ("codex", "gpt-6.3-astra"),
+    "gpt-6.2-sol": ("codex", "gpt-6.2-sol"),
     "astra": ("codex", "gpt-6-astra"),
     "sol": ("codex", "gpt-6.1-sol"),
     "terra": ("codex", "gpt-5.6-terra"),
     "luna": ("codex", "gpt-6-luna"),
+    "neon": ("agy", "gemini-4-neon"),
+    # Supported but deprecated selectors retained for existing configurations.
     "fable": ("claude", "fable"),
     "opus": ("claude", "opus"),
-    "neon": ("agy", "gemini-4-neon"),
 }
 
 DEFAULT_WORKFLOW = {
     "mode": "auto",
-    "primary_models": {"claude": "opus", "codex": "sol"},
-    "eligible_primary_models": ["opus", "sol", "fable", "astra"],
+    "primary_models": {"agy": "neon", "codex": "gpt-6.3-astra"},
+    "eligible_primary_models": ["neon", "gpt-6.3-astra", "gpt-6.2-sol", "astra", "sol"],
     "review_preference": "cross-vendor",
     "adviser_models": {
-        "claude": {"reviewer": ["sol"], "critic": ["sol"]},
-        "codex": {"reviewer": ["opus"], "critic": ["opus"]},
+        "agy": {"reviewer": ["gpt-6.3-astra"], "critic": ["gpt-6.3-astra"]},
+        "codex": {"reviewer": ["neon"], "critic": ["neon"]},
     },
-    "allowed_harnesses": ["claude", "codex"],
+    "allowed_harnesses": ["agy", "codex"],
     "targets": {},
 }
 
@@ -58,13 +61,15 @@ def validate(value: Any) -> dict[str, Any]:
         raise WorkflowError("workflow.mode must be auto, primary, or delegated")
     if value["review_preference"] not in {"cross-vendor", "same-harness"}:
         raise WorkflowError("invalid workflow review_preference")
-    harnesses = {"claude", "codex"}
     if (
         not isinstance(value["primary_models"], dict)
-        or not harnesses <= set(value["primary_models"]) <= set(INVOKING_HARNESSES)
+        or not value["primary_models"]
+        or not set(value["primary_models"]) <= set(INVOKING_HARNESSES)
         or not all(isinstance(v, str) and v for v in value["primary_models"].values())
     ):
-        raise WorkflowError("workflow.primary_models requires explicit claude and codex pins")
+        raise WorkflowError(
+            "workflow.primary_models requires explicit pins for supported harnesses"
+        )
     for field in ("eligible_primary_models", "allowed_harnesses"):
         items = value[field]
         if not isinstance(items, list) or not all(isinstance(v, str) and v for v in items):
@@ -74,8 +79,12 @@ def validate(value: Any) -> dict[str, Any]:
     if not set(value["allowed_harnesses"]) <= set(INVOKING_HARNESSES):
         raise WorkflowError("workflow allows an unsupported harness")
     advisers = value["adviser_models"]
-    if not isinstance(advisers, dict) or not harnesses <= set(advisers) <= set(INVOKING_HARNESSES):
-        raise WorkflowError("adviser_models requires claude and codex pins")
+    if (
+        not isinstance(advisers, dict)
+        or not advisers
+        or not set(advisers) <= set(INVOKING_HARNESSES)
+    ):
+        raise WorkflowError("adviser_models requires pins for configured harnesses")
     for harness in value["allowed_harnesses"]:
         if (
             harness == "agy"
@@ -179,7 +188,11 @@ def target(name: str, settings: dict[str, Any]) -> dict[str, Any]:
         "provider": BUILTIN_PROVIDERS[harness],
         "backend": "direct",
         "auth": "subscription",
-        "efforts": ["low", "medium", "high", "xhigh", "max"],
+        "efforts": (
+            ["low", "medium", "high", "xhigh"]
+            if harness == "agy"
+            else ["low", "medium", "high", "xhigh", "max"]
+        ),
         "usage_windows": [],
         "terms": "operator-configured subscription access",
         "credential_env": [],

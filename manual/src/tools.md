@@ -19,7 +19,8 @@ Repository wrappers own runtime selection and checks. Run commands from the chec
 | `./bin/docs deploy continuous on` | Enables push deployment for the configured release branch using repository variables. |
 | `./bin/docs deploy continuous off` | Disables push deployment; manual deployment remains usable. |
 | `./bin/docs verify` | Probes the configured HTTPS site, deep pages, assets, search and private-path exclusions. |
-| `./bin/kickoff-config show` | Displays maintained orchestration settings. |
+| `./bin/kickoff-config show` | Displays maintained orchestration, strategist, and model-routing settings. |
+| `./bin/kickoff-config set-strategist …` | Updates `strategist` settings (`auto_after_kickoff`, `model`, `effort`) in `kickoff.yaml`. |
 | `./bin/kickoff-tree-id` | Identifies the current candidate. |
 | `./bin/test-governance validate` | Checks the local proof inventory and its evidence. |
 | `./bin/test native …` | Runs a declared native selection. The experimental verification workflow is opt-in. |

@@ -18,13 +18,13 @@ Do not retry a denied or uncertain launch through another transport. Once an att
 
 `workflow` in `kickoff.yaml` owns `mode: auto|primary|delegated`, explicit `primary_models` pins per harness, `eligible_primary_models`, `review_preference: cross-vendor|same-harness`, `allowed_harnesses`, ordered `adviser_models` per invoking harness and review role, and deployment `targets`. Auto resolves an eligible primary to inline planning/coding and independent advisory review; other configured primaries use delegated approval-gated roles. Unknown deployment identities require explicit configuration. An explicit primary request cannot elevate an ineligible model. The invoking session must compare its actual harness/model metadata with the primary pin and use `preflight --primary-model <selector>` on disagreement; a configured identity is not provider-reported proof.
 
-Shipped primary pins follow each provider's recommended lead coding model: Opus (Claude Opus 5.5) for Claude and Sol (GPT-6.1 Sol) for Codex. The shipped delegated role pins and advisers are the same two models: Opus runs every delegated role under a Claude orchestrator and advises Codex work, and Sol does the same the other way round. Both are pinned at `high`. Each vendor's default start is lower, `medium` for Opus 5.5 and the client's own default for GPT-6.1 Sol, and each names a higher level for work where checking matters: Anthropic gives `high` for work where verification matters or edge cases are likely, and OpenAI says to raise effort for tasks that need more planning, analysis or checking. `high` is this repository's reading of that guidance for high-quality coding; neither vendor supports going above it without a measured gain, and none has been measured here. Fable and Astra remain selectable, remain eligible escalation primaries for work where the lead model at `high` still falls short, and remain what the quality preset selects, also at `high`. Primary effort belongs to the invoking session. Check it there when native metadata is available. Kickoff does not measure it or set it through `role_models`. The recommended primary effort is `high`. These are settings adopted by the operator, not measured rankings; a phase whose evidence shows the effort is too low raises effort before switching model. Rationale and dated sources are in the template's Astra-era development brief, which is about the template and does not transfer. Cross-provider review by the other provider's lead model is preferred when permitted. Single-provider users select permitted harnesses; review uses a fresh instance of the same primary model. The primary's capability determines authority, not the adviser's vendor or relative strength. Explicitly configured weaker advisers remain advisory when the primary is eligible.
+Shipped primary pins use OpenAI and Gemini models only: `neon` (Gemini 4 Neon) for Antigravity (`agy`) and `gpt-6.3-astra` (GPT-6.3 Astra) for Codex (`codex`), with `allowed_harnesses: [agy, codex]` and cross-vendor review preference (`gpt-6.3-astra` advises Antigravity work; `neon` advises Codex work). Both advisers and shipped delegated Codex roles (`gpt-6.3-astra`, with `gpt-6.2-sol` for balanced/economy presets) are pinned at `high` effort. The `strategist` role lives in its own top-level `strategist` section in `kickoff.yaml`, defaulting to `auto_after_kickoff: true`, `model: neon`, and `effort: high` (governed by [`strategist.md`](strategist.md)). Legacy Anthropic models and the Claude CLI venue remain supported in `bin/kickoff-config` for existing configurations but are **deprecated** and excluded from all shipped defaults and presets. Primary effort belongs to the invoking session; check it there when native metadata is available. Kickoff does not measure primary effort or set it through `role_models`. The recommended primary effort is `high`. These are settings adopted by the operator, not measured rankings; a phase whose evidence shows the effort is too low raises effort before switching model. Single-provider users select permitted harnesses; review uses a fresh instance of the same primary model when a direct launcher exists. The primary's capability determines authority, not the adviser's vendor or relative strength. Explicitly configured weaker advisers remain advisory when the primary is eligible.
 
 `show workflow` displays the resolution; `set-workflow --file <json>` validates and atomically replaces just that section. `reset workflow` restores its defaults. Existing quality/balanced/economy `apply-preset` commands are explicit delegated role bundles; they select delegated mode. Ordinary `role_models` pins remain authoritative in delegated mode. Resetting all or stamping ships auto primary selection with cross-provider preference. Planner/coder pins are dormant when those activities run inline. `workflow.allowed_harnesses` governs only `kickoff` qualification (`preflight` and `init`); read-only `show` inspection, `./bin/check` and commits succeed from any invoking harness or shell.
 
 Resolve restrictions before usage queries and model probes. Missing cross-provider executables use the allowed same-provider primary instance. Other access failures are explicit; do not reinterpret transient errors or terminal policy refusals as permission to switch provider or billing route. Freeze the resolved mode, targets, usage outcome and fallback reasons in the receipt and run. Reconfiguration never erases earlier advice or resets its two-pass limit.
 
-**Invoking harnesses.** A primary may run in Claude Code, Codex or Antigravity (`agy`). The harness only selects which configured pins apply; every primary establishes the same facts: its harness truthfully identified, its configured primary pin, eligibility, and an independently qualified reviewer and critic. Identity is read from the marker each harness exports to its own sessions: `CLAUDECODE=1` (Claude), a non-empty `CODEX_THREAD_ID` (Codex) or `ANTIGRAVITY_AGENT=1` (Antigravity), as observed 2026-12-10; a session with no marker is Codex, as before. A marker is inherited by every descendant, so a session carrying markers of two harnesses cannot say which one invokes it and refuses rather than crediting either. `init` refuses a receipt made under a different invoking harness. Antigravity is never enabled by default: a project opts in by adding `agy` to `allowed_harnesses`, `primary_models.agy` (builtin `neon`, Gemini 4 Neon), `neon` to `eligible_primary_models` and `adviser_models.agy`; an adviser-only agy entry omits both agy maps as described below. Direct role launches use only the Claude and Codex CLIs, so an Antigravity session runs only as an eligible primary (delegated resolution refuses), its advisers must be reachable Claude or Codex targets, and a reviewer or critic that would fall back to the Antigravity primary refuses instead of using the fresh same-provider instance described above. Antigravity usage is not interpreted, so its primary is recorded as not covered by the usage check and never receives the primary refusal: a collection gap, not a passed check.
+**Invoking harnesses.** A primary may run in Antigravity (`agy`), Codex (`codex`), or the supported-but-deprecated Claude CLI (`claude`). The harness only selects which configured pins apply; every primary establishes the same facts: its harness truthfully identified, its configured primary pin, eligibility, and an independently qualified reviewer and critic. Identity is read from the marker each harness exports to its own sessions: `CLAUDECODE=1` (Claude), a non-empty `CODEX_THREAD_ID` (Codex) or `ANTIGRAVITY_AGENT=1` (Antigravity), as observed 2026-12-10; a session with no marker is Codex, as before. A marker is inherited by every descendant, so a session carrying markers of two harnesses cannot say which one invokes it and refuses rather than crediting either. `init` refuses a receipt made under a different invoking harness. Antigravity (`agy`) with built-in `neon` (Gemini 4 Neon) and Codex (`codex`) with `gpt-6.3-astra` are enabled by default in `workflow`. Direct role launches use CLI venues (`codex`, or deprecated `claude`), so an Antigravity session runs only as an eligible primary (delegated resolution refuses), its advisers must be reachable direct-CLI targets, and a reviewer or critic that would fall back to the Antigravity primary refuses instead of using the fresh same-provider instance described above. Antigravity usage is not interpreted, so its primary is recorded as not covered by the usage check and never receives the primary refusal: a collection gap, not a passed check.
 
 ### Optional kickoff usage check
 
@@ -60,52 +60,58 @@ To authorize inline planning and coding in `auto`, append the selector to `workf
 
 ## Human-editable configuration
 
-Model routing lives under `role_models` in the repo-root [`kickoff.yaml`](../kickoff.yaml). The file is deliberately human-editable. Model and effort are separate fields:
+Model routing lives under `workflow`, `strategist`, and `role_models` in the repo-root [`kickoff.yaml`](../kickoff.yaml). The file is deliberately human-editable. Model and effort are separate fields:
 
 ```yaml
+strategist:
+  auto_after_kickoff: true
+  model: neon
+  effort: high
+
 role_models:
   default:
     planner: {model: default}
     reviewer: {model: default}
     coder: {model: default}
     critic: {model: default}
-  claude:
-    planner: {model: opus, effort: high}
-    reviewer: {model: opus, effort: high}
-    coder: {model: opus, effort: high}
-    critic: {model: opus, effort: high}
+  agy:
+    reviewer: {model: gpt-6.3-astra, effort: high}
+    critic: {model: gpt-6.3-astra, effort: high}
   codex:
-    planner: {model: sol, effort: high}
-    reviewer: {model: sol, effort: high}
-    coder: {model: sol, effort: high}
-    critic: {model: sol, effort: high}
+    planner: {model: gpt-6.3-astra, effort: high}
+    reviewer: {model: gpt-6.3-astra, effort: high}
+    coder: {model: gpt-6.3-astra, effort: high}
+    critic: {model: gpt-6.3-astra, effort: high}
 ```
 
-Harness sections `claude`, `codex` and `agy` override the base `default` layer. Roles `planner`, `reviewer`, `coder`, and `critic` map to the four canonical agent definitions. A non-default model always uses its implied CLI, including when its vendor matches the orchestrator.
+Harness sections `agy`, `codex`, and (supported-deprecated) `claude` override the base `default` layer. Intra-phase roles `planner`, `reviewer`, `coder`, and `critic` map to the four intra-phase agent definitions; `strategist` maps to `.claude/agents/strategist.md` and owns its own top-level `strategist` block (`auto_after_kickoff`, `model`, `effort`). A non-default direct-CLI model always uses its implied CLI, including when its vendor matches the orchestrator.
 
 | Selector | Venue / explicit model | Supported explicit effort |
 |---|---|---|
 | default | Native session | None |
-| claude | Claude CLI configured model | low, medium, high, xhigh, max |
+| neon | Antigravity (`agy`) / gemini-4-neon | low, medium, high, xhigh |
 | codex | Codex CLI configured model | low, medium, high, xhigh |
-| opus, fable | Claude CLI / corresponding alias | low, medium, high, xhigh, max |
+| gpt-6.3-astra | Codex CLI / gpt-6.3-astra | low, medium, high, xhigh, max |
+| gpt-6.2-sol | Codex CLI / gpt-6.2-sol | low, medium, high, xhigh, max |
 | astra | Codex CLI / gpt-6-astra | low, medium, high, xhigh, max |
 | sol, luna | Codex CLI / gpt-6.1-sol, gpt-6-luna | low, medium, high, xhigh, max |
 | terra | Codex CLI / gpt-5.6-terra | low, medium, high, xhigh, max |
 
+Legacy Anthropic selectors remain supported in `bin/kickoff-config` for existing configurations, but are deprecated and excluded from shipped defaults and presets.
+
 Effort is a separate optional field; omission retains the selected CLI/model's configured effort. The table is a supported subset, not a claim that other settings cannot exist. `ultra` is not enabled. Invalid model/venue or model/effort combinations fail before write or spawn. Capability metadata is not live entitlement; recipient-local preflight remains decisive for execution.
 
-The routing, workflow, timeout, run-budget, and research-budget schemas are strict: unknown harnesses, roles, or fields fail validation so direct-edit typos cannot disappear silently. Project-specific data belongs under top-level `extensions`, where arbitrary keys are preserved and ignored by the current resolver. Invalid configuration fails before any command runs or write occurs.
+The routing, workflow, strategist, timeout, run-budget, and research-budget schemas are strict: unknown harnesses, roles, or fields fail validation so direct-edit typos cannot disappear silently. Project-specific data belongs under top-level `extensions`, where arbitrary keys are preserved and ignored by the current resolver. Invalid configuration fails before any command runs or write occurs.
 
 ## Manager and direct edits
 
 `bin/kickoff-config` validates the complete document and owns mechanistic operations:
 
-- `show models` resolves the current harness;
-- `show research` reports role capability and originating-query budgets;
+- `show [all|models|strategist|research|timeouts|budgets|workflow]` resolves and prints configuration;
 - `set-models` updates only `role_models`;
-- `apply-preset` expands a named preset into both concrete harness sections;
-- `reset models` resets only model routing;
+- `set-strategist` updates only `strategist` (`auto_after_kickoff`, `model`, `effort`);
+- `apply-preset` expands a named OpenAI/Gemini preset (`quality`, `balanced`, `economy`) into `role_models` and review preference;
+- `reset [models|strategist|research|timeouts|budgets|workflow|all]` resets the named section(s) to shipped defaults;
 - `preflight [--primary-model <selector>] --receipt <path>` validates live external venues and writes a config-bound receipt;
 - `verify-preflight-receipt` revalidates that receipt against current routing.
 

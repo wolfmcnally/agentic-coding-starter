@@ -5,10 +5,11 @@
 # ///
 """Validate, edit, and enforce the human-editable kickoff configuration.
 
-  bin/kickoff-config show [all|models|research|timeouts|budgets]
+  bin/kickoff-config show [all|models|strategist|research|timeouts|budgets|workflow]
   bin/kickoff-config set-models [<harness>] <role>.model=<model> [<role>.effort=<effort>] ...
+  bin/kickoff-config set-strategist [auto_after_kickoff=true|false] [model=<m>] [effort=<e>]
   bin/kickoff-config apply-preset quality|balanced|economy [--review same-harness|cross-vendor]
-  bin/kickoff-config reset models|research|timeouts|budgets|all
+  bin/kickoff-config reset models|strategist|research|timeouts|budgets|workflow|all
   bin/kickoff-config preflight [--primary-model <selector>] --receipt <path>
   bin/kickoff-config prepare-external-preflight --directory <path> [identity/scope options]
   bin/kickoff-config collect-external-preflight --directory <path> [evidence/output options]
@@ -112,40 +113,50 @@ CLAUDE_TOOLS = {
 CLAUDE_RETRIEVAL_TOOLS = ("WebFetch",)
 CLAUDE_SEARCH_TOOLS = ("WebSearch",)
 CODEX_WEB_MODE_FLAG = ("-c", 'web_search="live"')
-# The one write-enabled cross-harness role. Single-writer is satisfied by
-# serialization: kickoff runs the coder stage with no concurrent native writer.
-WRITE_ENABLED_ROLES = frozenset({"coder"})
-SEARCH_CAPABLE_ROLES = frozenset({"planner", "reviewer"})
+# Write-enabled cross-harness roles. Single-writer is satisfied by serialization:
+# kickoff runs the coder stage with no concurrent native writer, and strategist
+# runs after kickoff delivery to update plan/ and plan/strategy/ only.
+WRITE_ENABLED_ROLES = frozenset({"coder", "strategist"})
+SEARCH_CAPABLE_ROLES = frozenset({"planner", "reviewer", "strategist"})
 # The roles that emit a Finding Evidence document, and the review kind each one
-# reviews. Only these dispatches carry a structured-output schema; the planner
-# and coder emit different artifacts entirely.
+# reviews. Only these dispatches carry a structured-output schema; the planner,
+# coder, and strategist emit different artifacts entirely.
 REVIEW_ROLE_KINDS = {"reviewer": "plan", "critic": "code"}
 
-HARNESSES = ("default", "claude", "codex")
+HARNESSES = ("default", "agy", "codex", "claude")
 ROLES = ("planner", "reviewer", "coder", "critic")
-MODELS = (
-    "default",
-    "claude",
-    "codex",
-    "opus",
-    "fable",
-    "astra",
-    "sol",
-    "terra",
-    "luna",
-)
+ALL_ROLES = (*ROLES, "strategist")
+AGY_MODELS = {"neon": "gemini-4-neon"}
 CODEX_MODELS = {
     "codex": None,
+    "gpt-6.3-astra": "gpt-6.3-astra",
+    "gpt-6.2-sol": "gpt-6.2-sol",
     "astra": "gpt-6-astra",
     "sol": "gpt-6.1-sol",
     "terra": "gpt-5.6-terra",
     "luna": "gpt-6-luna",
 }
+# Supported but deprecated selectors retained for existing configurations.
 CLAUDE_MODELS = {"claude": None, "opus": "opus", "fable": "fable"}
+MODELS = (
+    "default",
+    "codex",
+    "neon",
+    "gpt-6.3-astra",
+    "gpt-6.2-sol",
+    "astra",
+    "sol",
+    "terra",
+    "luna",
+    "claude",
+    "opus",
+    "fable",
+)
 MODEL_EFFORTS = {
     model: ("low", "medium", "high", "xhigh", "max") for model in (*CODEX_MODELS, *CLAUDE_MODELS)
 }
 MODEL_EFFORTS["codex"] = ("low", "medium", "high", "xhigh")
+MODEL_EFFORTS["neon"] = ("low", "medium", "high", "xhigh")
 MODEL_EFFORTS["default"] = ()
 # CLI vocabulary only. No built-in pin grants persistent effort. The selected
 # Codex target must explicitly declare it before an edit or dispatch can pass.
@@ -154,15 +165,20 @@ EFFORTS = (
     "persistent",
 )
 PRESETS = ("quality", "balanced", "economy")
-# Adopted effort per model for high-quality coding: the level each vendor ties to work
-# where verification and checking matter, not its default start.
-PRESET_EFFORTS = {"opus": "high", "sol": "high", "fable": "high", "astra": "high"}
+PRESET_EFFORTS = {
+    "gpt-6.3-astra": "high",
+    "gpt-6.2-sol": "high",
+    "neon": "high",
+    "astra": "high",
+    "sol": "high",
+}
 REVIEW_MODES = ("same-harness", "cross-vendor")
 ROLE_OPERATIONS = {
     "planner": "role.plan",
     "reviewer": "role.plan-review",
     "coder": "role.implement",
     "critic": "role.code-review",
+    "strategist": "role.strategist",
 }
 
 
@@ -171,36 +187,41 @@ def preset_models(
 ) -> dict[str, dict[str, dict[str, str]]]:
     if preset not in PRESETS or review not in REVIEW_MODES:
         die("unknown preset or review mode")
-    models = {}
-    for harness, strong, economical, other_strong, other_economical in (
-        ("claude", "fable", "opus", "astra", "sol"),
-        ("codex", "astra", "sol", "fable", "opus"),
-    ):
-        roles = {
-            role: {
-                "model": economical if preset == "economy" else strong,
-                "effort": "high",
-            }
-            for role in ROLES
+    strong = "gpt-6.3-astra"
+    economical = "gpt-6.2-sol"
+    codex_roles = {
+        role: {
+            "model": economical if preset == "economy" else strong,
+            "effort": "high",
         }
-        if preset == "balanced":
-            roles["coder"]["model"] = economical
-        if review == "cross-vendor":
-            for role in ("reviewer", "critic"):
-                roles[role]["model"] = other_economical if preset == "economy" else other_strong
-        for pin in roles.values():
-            pin["effort"] = PRESET_EFFORTS[pin["model"]]
-        models[harness] = roles
-    return models
+        for role in ROLES
+    }
+    if preset == "balanced":
+        codex_roles["coder"]["model"] = economical
+    for pin in codex_roles.values():
+        pin["effort"] = PRESET_EFFORTS[pin["model"]]
+    agy_adviser = economical if preset == "economy" else strong
+    agy_roles = {
+        role: {"model": agy_adviser, "effort": PRESET_EFFORTS[agy_adviser]}
+        for role in ("reviewer", "critic")
+    }
+    return {"agy": agy_roles, "codex": codex_roles}
 
 
-# Shipped delegated pins are each provider's lead coding model, not its escalation model.
+# Shipped OpenAI and Gemini defaults.
+SHIPPED_STRATEGIST: dict[str, Any] = {
+    "auto_after_kickoff": True,
+    "model": "neon",
+    "effort": "high",
+}
+
 SHIPPED_MODELS: dict[str, dict[str, dict[str, str]]] = {
     "default": {role: {"model": "default"} for role in ROLES},
-    **{
-        harness: {role: {"model": model, "effort": PRESET_EFFORTS[model]} for role in ROLES}
-        for harness, model in (("claude", "opus"), ("codex", "sol"))
+    "agy": {
+        "reviewer": {"model": "gpt-6.3-astra", "effort": "high"},
+        "critic": {"model": "gpt-6.3-astra", "effort": "high"},
     },
+    "codex": {role: {"model": "gpt-6.3-astra", "effort": "high"} for role in ROLES},
 }
 
 SHIPPED_TIMEOUTS: dict[str, Any] = {
@@ -232,6 +253,12 @@ SHIPPED_TIMEOUTS: dict[str, Any] = {
             "hard_floor_seconds": 2700,
             "idle_floor_seconds": 600,
         },
+        "strategist": {
+            "hard_timeout_seconds": 3600,
+            "idle_timeout_seconds": 1200,
+            "hard_floor_seconds": 3600,
+            "idle_floor_seconds": 1200,
+        },
     },
 }
 
@@ -244,6 +271,7 @@ SHIPPED_RESEARCH_BUDGETS: dict[str, int] = {
     "reviewer": 6,
     "coder": 0,
     "critic": 0,
+    "strategist": 12,
 }
 
 
@@ -300,7 +328,9 @@ def reject_unknown_keys(value: MutableMapping[str, Any], allowed: set[str], labe
         )
 
 
-def validate_model_fields(value: Any, label: str) -> tuple[str, str | None]:
+def validate_model_fields(
+    value: Any, label: str, *, allow_agy: bool = False
+) -> tuple[str, str | None]:
     if not isinstance(value, MutableMapping):
         die(f"{label} must be a mapping with a model field")
     reject_unknown_keys(value, {"model", "effort"}, label)
@@ -309,6 +339,11 @@ def validate_model_fields(value: Any, label: str) -> tuple[str, str | None]:
     effort = str(effort_value).lower() if effort_value is not None else None
     if model not in MODELS:
         die(f"unknown model '{model}' (models: {' '.join(MODELS)})")
+    if model in AGY_MODELS and not allow_agy:
+        die(
+            f"model '{model}' cannot be pinned in delegated role_models; "
+            "use workflow.adviser_models for primary advice or strategist.model for strategist"
+        )
     if effort is None:
         return model, None
     if not effort:
@@ -321,6 +356,31 @@ def validate_model_fields(value: Any, label: str) -> tuple[str, str | None]:
     if effort == "persistent" and model not in CODEX_MODELS:
         die(f"persistent effort requires a Codex target, got '{model}'")
     return model, effort
+
+
+def validate_strategist(section: Any) -> MutableMapping[str, Any]:
+    if section is None:
+        return commented(SHIPPED_STRATEGIST)
+    if not isinstance(section, MutableMapping):
+        die("strategist must be a mapping")
+    reject_unknown_keys(section, {"auto_after_kickoff", "model", "effort"}, "strategist")
+    auto_after = section.get("auto_after_kickoff", SHIPPED_STRATEGIST["auto_after_kickoff"])
+    if not isinstance(auto_after, bool):
+        die("strategist.auto_after_kickoff must be a boolean")
+    pin = {
+        "model": section.get("model", SHIPPED_STRATEGIST["model"]),
+        **(
+            {"effort": section["effort"]}
+            if "effort" in section and section["effort"] is not None
+            else (
+                {"effort": SHIPPED_STRATEGIST["effort"]}
+                if "model" not in section and "effort" not in section
+                else {}
+            )
+        ),
+    }
+    validate_model_fields(pin, "strategist", allow_agy=True)
+    return section
 
 
 def validate_models(section: Any) -> MutableMapping[str, Any]:
@@ -366,9 +426,11 @@ def validate_timeouts(section: Any) -> MutableMapping[str, Any]:
     roles = section.get("roles")
     if not isinstance(roles, MutableMapping):
         die("role_timeouts.roles must be a mapping")
-    reject_unknown_keys(roles, set(ROLES), "role_timeouts.roles")
-    for role in ROLES:
+    reject_unknown_keys(roles, set(ALL_ROLES), "role_timeouts.roles")
+    for role in ALL_ROLES:
         values = roles.get(role)
+        if values is None and role == "strategist":
+            continue
         if not isinstance(values, MutableMapping):
             die(f"role_timeouts.roles.{role} must be a mapping")
         reject_unknown_keys(
@@ -410,8 +472,8 @@ def validate_research_budgets(section: Any) -> MutableMapping[str, Any]:
         section = commented(SHIPPED_RESEARCH_BUDGETS)
     if not isinstance(section, MutableMapping):
         die("research_budgets must be a mapping")
-    reject_unknown_keys(section, set(ROLES), "research_budgets")
-    for role in ROLES:
+    reject_unknown_keys(section, set(ALL_ROLES), "research_budgets")
+    for role in ALL_ROLES:
         value = section.get(role, SHIPPED_RESEARCH_BUDGETS[role])
         if isinstance(value, bool) or not isinstance(value, int) or value < 0:
             die(f"research_budgets.{role} must be a non-negative integer")
@@ -458,6 +520,7 @@ def validate_document(document: Any) -> MutableMapping[str, Any]:
             "extensions",
             "project",
             "tracker",
+            "strategist",
             "role_models",
             "role_timeouts",
             "run_budgets",
@@ -474,6 +537,7 @@ def validate_document(document: Any) -> MutableMapping[str, Any]:
     validate_project(document.get("project"))
     validate_tracker(document.get("tracker"))
     install_targets(document)
+    validate_strategist(document.get("strategist"))
     validate_models(document.get("role_models"))
     validate_timeouts(document.get("role_timeouts"))
     validate_budgets(document.get("run_budgets"))
@@ -527,6 +591,7 @@ def load_document(*, allow_missing: bool = False) -> MutableMapping[str, Any]:
         document = CommentedMap()
         document["version"] = 1
         document["workflow"] = commented(workflow.DEFAULT_WORKFLOW)
+        document["strategist"] = commented(SHIPPED_STRATEGIST)
         document["role_models"] = commented(SHIPPED_MODELS)
         document["role_timeouts"] = commented(SHIPPED_TIMEOUTS)
         document["run_budgets"] = commented(SHIPPED_BUDGETS)
@@ -594,6 +659,8 @@ def resolve_models(
 def describe_model(model: str, effort: str | None) -> str:
     if model == "default":
         description = "native (session model)"
+    elif model in AGY_MODELS:
+        description = f"agy ({AGY_MODELS[model]})"
     elif model in CLAUDE_MODELS:
         selected = CLAUDE_MODELS[model]
         description = f"claude --model {selected}" if selected else "claude CLI (default model)"
@@ -603,9 +670,61 @@ def describe_model(model: str, effort: str | None) -> str:
     if effort:
         if model in CODEX_MODELS:
             description += f" -c 'model_reasoning_effort=\"{effort}\"'"
+        elif model in AGY_MODELS:
+            description += f" effort={effort}"
         else:
             description += f" --effort {effort}"
     return description
+
+
+def resolve_strategist(document: MutableMapping[str, Any]) -> dict[str, Any]:
+    raw = document.get("strategist")
+    configured = isinstance(raw, MutableMapping)
+    section = validate_strategist(raw)
+    auto_after = bool(section.get("auto_after_kickoff", SHIPPED_STRATEGIST["auto_after_kickoff"]))
+    model_pin = {
+        "model": section.get("model", SHIPPED_STRATEGIST["model"]),
+        **(
+            {"effort": section["effort"]}
+            if "effort" in section and section["effort"] is not None
+            else (
+                {"effort": SHIPPED_STRATEGIST["effort"]}
+                if "model" not in section and "effort" not in section
+                else {}
+            )
+        ),
+    }
+    model, effort = validate_model_fields(model_pin, "strategist", allow_agy=True)
+    timeouts = document["role_timeouts"]["roles"].get(
+        "strategist", SHIPPED_TIMEOUTS["roles"]["strategist"]
+    )
+    research = validate_research_budgets(document.get("research_budgets"))
+    return {
+        "configured": configured,
+        "auto_after_kickoff": auto_after,
+        "model": model,
+        "effort": effort,
+        "hard_timeout_seconds": int(timeouts["hard_timeout_seconds"]),
+        "idle_timeout_seconds": int(timeouts["idle_timeout_seconds"]),
+        "research_budget": int(research.get("strategist", SHIPPED_RESEARCH_BUDGETS["strategist"])),
+    }
+
+
+def show_strategist(document: MutableMapping[str, Any]) -> None:
+    resolved = resolve_strategist(document)
+    origin = "configured" if resolved["configured"] else "shipped default (section absent)"
+    effort_text = resolved["effort"] or "default"
+    print(f"Strategist configuration from {CONFIG} ({origin}):")
+    print(f"  auto_after_kickoff: {'true' if resolved['auto_after_kickoff'] else 'false'}")
+    print(
+        f"  model={resolved['model']:<14} effort={effort_text:<7} "
+        f"→ {describe_model(resolved['model'], resolved['effort'])}"
+    )
+    print(
+        f"  timeouts: hard={resolved['hard_timeout_seconds']}s "
+        f"idle={resolved['idle_timeout_seconds']}s (runaway guard only; no turn limit)"
+    )
+    print(f"  research_budget: {resolved['research_budget']} originating queries")
 
 
 def show_models(section: MutableMapping[str, Any]) -> None:
@@ -637,8 +756,8 @@ def show_timeouts(section: MutableMapping[str, Any]) -> None:
     print(f"Execution budgets from {CONFIG}:")
     print(f"First structured event: {section['first_event_timeout_seconds']}s")
     print("Role       hard    idle")
-    for role in ROLES:
-        values = section["roles"][role]
+    for role in ALL_ROLES:
+        values = section["roles"].get(role) or SHIPPED_TIMEOUTS["roles"][role]
         print(
             f"{role:<10} {values['hard_timeout_seconds']:>5}s {values['idle_timeout_seconds']:>7}s"
         )
@@ -675,10 +794,10 @@ def show_research(section: MutableMapping[str, Any] | None) -> None:
     origin = "configured" if section is not None else "shipped default"
     print(f"Research authority from {CONFIG} ({origin}; allow-by-default venues):")
     print("Role       capability       search budget")
-    for role in ROLES:
+    for role in ALL_ROLES:
         capability = "search+retrieve" if role in SEARCH_CAPABLE_ROLES else "retrieve-only"
         budget = values.get(role, SHIPPED_RESEARCH_BUDGETS[role])
-        print(f"  {role:<9} {capability:<16} {budget:>13}")
+        print(f"  {role:<10} {capability:<16} {budget:>13}")
     print(
         "Installed MCP servers and plugins remain available unless a project or "
         "phase explicitly narrows them. See policies/research-authority.md."
@@ -709,6 +828,10 @@ def show(document: MutableMapping[str, Any], scope: str) -> None:
                 )
         except workflow.WorkflowError as exc:
             die(str(exc))
+    if scope in ("all", "strategist"):
+        show_strategist(document)
+    if scope == "all":
+        print()
     if scope in ("all", "models"):
         show_models(document["role_models"])
     if scope == "all":
@@ -768,10 +891,73 @@ def set_models(arguments: list[str]) -> None:
     show_models(load_document()["role_models"])
 
 
+def set_strategist(arguments: list[str]) -> None:
+    staged: list[tuple[str, Any]] = []
+    for assignment in arguments:
+        assignment = assignment.strip().strip(",")
+        if not assignment:
+            continue
+        if "=" not in assignment:
+            die(
+                "expected auto_after_kickoff=true|false, model=<model>, or "
+                f"effort=<effort|default>, got '{assignment}'"
+            )
+        field, raw_value = assignment.split("=", 1)
+        field = field.strip().lower()
+        value = raw_value.strip().lower()
+        if field == "auto_after_kickoff":
+            if value in ("true", "yes", "on", "1"):
+                staged.append((field, True))
+            elif value in ("false", "no", "off", "0"):
+                staged.append((field, False))
+            else:
+                die(f"strategist.auto_after_kickoff must be true or false, got '{raw_value}'")
+        elif field == "model":
+            staged.append((field, value))
+        elif field == "effort":
+            if value in ("default", "none"):
+                staged.append((field, None))
+            elif value not in EFFORTS:
+                die(f"unknown reasoning effort '{value}'")
+            else:
+                staged.append((field, value))
+        else:
+            die(f"unknown strategist field '{field}' (fields: auto_after_kickoff model effort)")
+    if not staged:
+        die("no strategist settings given")
+    document = load_document()
+    if "strategist" not in document or not isinstance(document["strategist"], MutableMapping):
+        document["strategist"] = commented(SHIPPED_STRATEGIST)
+    section = document["strategist"]
+    for field, value in staged:
+        if value is None:
+            section.pop(field, None)
+        else:
+            section[field] = value
+    atomic_dump(document)
+    show_strategist(load_document())
+
+
 def apply_preset(preset: str, review: str) -> None:
     document = load_document()
-    document["workflow"] = commented(workflow.settings(document))
-    document["workflow"]["mode"] = "delegated"
+    wf = commented(workflow.settings(document))
+    wf["review_preference"] = review
+    agy_is_primary = "agy" in wf["allowed_harnesses"] and "agy" in wf["primary_models"]
+    if not agy_is_primary:
+        wf["mode"] = "delegated"
+    adviser_openai = "gpt-6.2-sol" if preset == "economy" else "gpt-6.3-astra"
+    if "agy" in wf["adviser_models"]:
+        wf["adviser_models"]["agy"] = {
+            "reviewer": [adviser_openai],
+            "critic": [adviser_openai],
+        }
+    if (
+        "codex" in wf["adviser_models"]
+        and review == "cross-vendor"
+        and "agy" in wf["allowed_harnesses"]
+    ):
+        wf["adviser_models"]["codex"] = {"reviewer": ["neon"], "critic": ["neon"]}
+    document["workflow"] = wf
     section = document["role_models"]
     for harness, roles in preset_models(preset, review).items():
         target = section.setdefault(harness, CommentedMap())
@@ -814,6 +1000,8 @@ def reset(scope: str) -> None:
     document = load_document(allow_missing=True)
     if scope in ("workflow", "all"):
         document["workflow"] = commented(workflow.DEFAULT_WORKFLOW)
+    if scope in ("strategist", "all"):
+        document["strategist"] = commented(SHIPPED_STRATEGIST)
     if scope in ("models", "all"):
         document["role_models"] = commented(SHIPPED_MODELS)
     if scope in ("timeouts", "all"):
@@ -2678,7 +2866,9 @@ def watch(arguments: argparse.Namespace, document: MutableMapping[str, Any]) -> 
         except TelemetryError as exc:
             telemetry_complete = False
             telemetry_errors.append(f"intelligence-start: {exc}")
-    role_config = document["role_timeouts"]["roles"][arguments.role]
+    role_config = document["role_timeouts"]["roles"].get(
+        arguments.role, SHIPPED_TIMEOUTS["roles"][arguments.role]
+    )
     first_limit = (
         arguments.first_event_timeout
         if arguments.first_event_timeout is not None
@@ -3207,7 +3397,7 @@ def recommend_timeouts(section: MutableMapping[str, Any]) -> None:
             continue
         complete_sample = (
             record.get("outcome") == "success"
-            and record.get("role") in ROLES
+            and record.get("role") in ALL_ROLES
             and record.get("telemetry_complete") is True
             and isinstance(record.get("duration_ns"), int)
             and not isinstance(record.get("duration_ns"), bool)
@@ -3238,7 +3428,7 @@ def recommend_timeouts(section: MutableMapping[str, Any]) -> None:
         role = key[0]
         durations = [int(item["duration_ns"]) / 1_000_000_000 for item in records]
         gaps = [float(item["longest_idle_seconds"]) for item in records]
-        role_config = section["roles"][role]
+        role_config = section["roles"].get(role, SHIPPED_TIMEOUTS["roles"][role])
         hard = max(
             role_config["hard_floor_seconds"],
             math.ceil(multiplier * percentile95(durations)),
@@ -3271,12 +3461,15 @@ def build_parser() -> argparse.ArgumentParser:
     show_parser.add_argument(
         "scope",
         nargs="?",
-        choices=("all", "models", "research", "timeouts", "budgets", "workflow"),
+        choices=("all", "models", "strategist", "research", "timeouts", "budgets", "workflow"),
         default="all",
     )
 
     set_parser = subparsers.add_parser("set-models")
     set_parser.add_argument("arguments", nargs=argparse.REMAINDER)
+
+    set_strategist_parser = subparsers.add_parser("set-strategist")
+    set_strategist_parser.add_argument("arguments", nargs=argparse.REMAINDER)
 
     preset_parser = subparsers.add_parser("apply-preset")
     preset_parser.add_argument("preset", choices=PRESETS)
@@ -3288,7 +3481,7 @@ def build_parser() -> argparse.ArgumentParser:
     reset_parser = subparsers.add_parser("reset")
     reset_parser.add_argument(
         "scope",
-        choices=("models", "research", "timeouts", "budgets", "workflow", "all"),
+        choices=("models", "strategist", "research", "timeouts", "budgets", "workflow", "all"),
     )
 
     preflight_parser = subparsers.add_parser("preflight")
@@ -3318,7 +3511,7 @@ def build_parser() -> argparse.ArgumentParser:
     subparsers.add_parser("recommend-timeouts")
 
     def add_routing_arguments(parser: argparse.ArgumentParser) -> None:
-        parser.add_argument("--role", required=True, choices=ROLES)
+        parser.add_argument("--role", required=True, choices=ALL_ROLES)
         parser.add_argument("--venue", required=True, choices=("claude", "codex"))
         parser.add_argument("--model", required=True)
         parser.add_argument(
@@ -3385,6 +3578,8 @@ def main() -> None:
         show(document, arguments.scope)
     elif arguments.action == "set-models":
         set_models(arguments.arguments)
+    elif arguments.action == "set-strategist":
+        set_strategist(arguments.arguments)
     elif arguments.action == "apply-preset":
         apply_preset(arguments.preset, arguments.review)
     elif arguments.action == "set-workflow":

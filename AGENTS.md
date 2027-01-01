@@ -44,7 +44,7 @@ Use `./bin/setup`, `./bin/test [args...]`, `./bin/check all`, `./bin/python`. `.
 
 ## Model & review venue
 
-`kickoff.yaml`: model/effort pins, timeouts, research budgets. `roles` edits pins or expands presets. Default: eligible primary plans/codes inline; cross-provider advisory review is preferred, with a fresh same-provider instance when unavailable or disallowed. Constrained primaries use delegated approval gates. Live preflight precedes mutation.
+`kickoff.yaml`: model/effort pins, strategist config/toggle, timeouts, research budgets. `roles` edits pins or presets. Default: OpenAI/Gemini primary inline planning/coding (`agy: neon`, `codex: gpt-6.3-astra`), cross-vendor advice, post-kickoff `strategist` (`neon` high). Live preflight precedes mutation.
 
 ## Project-specific skills
 
@@ -77,6 +77,7 @@ See also [universal skills](#universal-skills).
 - [Open-source release design](briefs/open-source-releases.md)
 - [Draft transfer management](briefs/transfer-management.md)
 - [Local and Tailnet phase tracker](briefs/phase-tracker.md)
+- [Strategist inter-phase oversight](briefs/strategist-role.md)
 
 ## Policies catalog
 
@@ -89,6 +90,7 @@ Every applicable policy binds.
 - [Software documentation](policies/software-documentation.md)
 - [Mirrors and loading](policies/cross-harness-parity.md)
 - [Roles and convergence](policies/four-canonical-agents.md)
+- [Strategist oversight](policies/strategist.md)
 - [Role routing](policies/role-models.md)
 - [Role deadlines](policies/role-timeouts.md)
 - [Research authority](policies/research-authority.md)
@@ -142,6 +144,7 @@ Every applicable policy binds.
 - [discipline](.claude/skills/discipline/SKILL.md)
 - [mutate](.claude/skills/mutate/SKILL.md)
 - [docs](.claude/skills/docs/SKILL.md)
+- [strategist](.claude/skills/strategist/SKILL.md)
 
 ### Canonical roles and mirrors
 
@@ -149,8 +152,9 @@ Every applicable policy binds.
 - [plan-reviewer](.claude/agents/plan-reviewer.md)
 - [phase-coder](.claude/agents/phase-coder.md)
 - [code-critic](.claude/agents/code-critic.md)
+- [strategist](.claude/agents/strategist.md)
 
-Edit canonical sources in `.claude/`. `.agents/skills/<name>` symlinks to `../../.claude/skills/<name>`; `.codex/agents/<role>.toml` points to its matching-description agent. Product phases use `kickoff`; see the methodology rule below.
+Edit canonical sources in `.claude/`. `.agents/skills/<name>` symlinks to `../../.claude/skills/<name>`; `.codex/agents/<role>.toml` points to its agent. Product phases use `kickoff`.
 
 ## Phase work and the `kickoff` skill
 
@@ -176,17 +180,17 @@ Rationale: [methodology](briefs/methodology.md#operating-invariants-and-vocabula
 - **Monotonic progress.** Hold authorized scope fixed; defer tangents once. Stop unsupported expansion. Dispatch authorized unblocked work or state the hold; inspect any command refusal before continuing.
 - **Evidence over proxies.** Name the authoritative property, proxy, innocent triggers and sign-inversion risk. Read cited identifiers at their definitions; grep is a lead. Recheck affected callers, fixtures, tests and independent inventories.
 - **Concrete uses; one home.** No speculative abstraction without a second present use. Consolidate at three copies; prefer fewer concepts. Use scripts for deterministic work and intelligence for contextual judgment.
-- **Literate clarity.** Write code for human and agent understanding, taking cues from Knuth's literate programming: let domain vocabulary and idiomatic types carry intent, and use concise prose for non-obvious rationale, invariants, relationships, and proof arguments—never redundant narration, comment quotas, or literate-programming tooling.
-- **Tests earn their cost.** Each test must target a plausible or demonstrated failure mode worth its authoring, runtime and maintenance cost—never restating behavior true by inspection or enumerating every invariant. Keep necessary security, protocol, boundary and contract checks for credible risk; neither triviality nor deletion quotas decide value ([test governance](policies/test-suite-governance.md#judging-a-proof)). Bind [verification claims](policies/test-suite-governance.md#verification-claims) to their tools and dependent scenarios.
+- **Literate clarity.** Favor domain vocabulary and idiomatic types; use concise prose for non-obvious rationale, invariants, relationships, and proof arguments—never redundant narration, comment quotas, or literate tooling.
+- **Tests earn their cost.** Each test must target a plausible or demonstrated failure mode worth its authoring, runtime and maintenance cost—never restating behavior true by inspection or enumerating invariants. Keep security, protocol, boundary and contract checks for credible risk; neither triviality nor deletion quotas decide value ([test governance](policies/test-suite-governance.md#judging-a-proof)). Bind [verification claims](policies/test-suite-governance.md#verification-claims) to their tools and dependent scenarios.
 - **Authority direction.** Policies prevail; plans refine and outrank briefs. Fix ambiguity at its owner; briefs never cite policies or plans as evidence. The documented migration-runbook handoff is navigation only.
 - **Coherent outcomes.** Multiple surfaces and absent children do not require splitting. Split only at consequential decisions, independently accepted prerequisites, deployment/migration/human seams or demonstrated coherence limits. Ordinary internals belong to the coder; consequential scope stays approved. Never merge completed phases.
 - **Empirical acceptance and product review.** Name falsifying checks and human-only criteria. Report blockers broadly with evidence, separate advice and keep finding IDs stable; re-baseline when authority, scope, risk or continuity changes. Recommend an inserted phase (normally a sub-phase) for high-risk, large or cross-cutting corrections; an operator-ruled inter-phase change still keeps validation, tests, safety, permissions, scope and history intact. Formal reviews belong to phase work: primary mode allows at most two advisory passes per stage (second for recorded cause) plus one operator extra code review; delegated mode enforces plan-size, growth, stall and ten-cycle limits. Methodology work needs no independent review.
 - **Candidate-bound assurance.** Review binds to the product's identity; gates and delivery bind to the whole tree's identity, which a gate must not change. Checks of declared authority and of reviewed bookkeeping stay independent of both. A tracked path with an unknown classification is refused; an untracked, unignored path of unknown classification, and `candidate-partition.yaml` itself, count as active.
 - **Targeted candidate, one full run.** Focused iteration precedes product critique; methodology work is self-checked by the primary. The implementation-candidate sequence ends in the changed-path selection `./bin/test --changed-from '@{upstream}'`; accepted close precedes captured status mutation. After all bookkeeping, the one bare `./bin/check all` handoff gate qualifies the push; no tracked write follows success. Bind prospective child completion; parent completion requires separate acceptance.
 - **Execution truth.** One append-only trace, exact joins and overlap-safe unions; report operator-input parks separately. Missing measurement is unknown, never zero. Run refusing commands alone and read diagnostics before continuing (especially in repair/delivery). Finalize evidence before sanitized reports.
-- **Safe acceleration.** Run independent tests in parallel within resource limits; justify serial groups and avoid nested worker oversubscription. Take obvious low-risk in-scope speedups without weakening correctness, coverage, determinism, review contracts or either gate. No optimization tangents.
-- **Atomic toolchain.** Runtime, metadata, lockfile, setup, focused/full tests, receipts, proofs and callers move together. Use repository wrappers; bad overrides and failed probes never fall back. Keep required evidence in durable private storage outside the reviewable tree or explicitly ignored; temporary storage is only disposable execution scratch.
-- **Methodology routing.** All authorized methodology work, including `teach` and `learn`, is one-shot by the primary with commit and fast-forward-push authority after required checks. No delegated planning/coding or independent review/critique. Applies across harnesses and model tiers. Read [review lanes](policies/review-lanes.md).
+- **Safe acceleration.** Run independent tests in parallel within resource limits; justify serial groups and avoid nested worker oversubscription. Take low-risk in-scope speedups without weakening correctness, coverage, determinism, review contracts or gates. No optimization tangents.
+- **Atomic toolchain.** Runtime, metadata, lockfile, setup, focused/full tests, receipts, proofs and callers move together. Use repo wrappers; bad overrides and failed probes never fall back. Keep required evidence in durable private or ignored storage; temporary storage is disposable scratch only.
+- **Methodology routing.** Authorized methodology work, including `teach` and `learn`, is one-shot by the primary with commit and fast-forward-push authority after required checks; no delegated roles or independent review across harnesses/tiers. Read [review lanes](policies/review-lanes.md).
 - **Portable parity.** Canonical sources and thin mirrors; repo-relative committed paths; isolated deliverable. Greenfield replacement and delivery/human-judgment boundaries follow the hard rules.
 
 ### Activity log (`log/entries/`)

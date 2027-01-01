@@ -8,7 +8,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 MANAGER = ROOT / "bin" / "kickoff-config"
 SEED = ROOT / "kickoff.yaml"
-ROLES = ("planner", "reviewer", "coder", "critic")
+ROLES = ("planner", "reviewer", "coder", "critic", "strategist")
 
 
 def render(tmp_path: Path, *, role: str, venue: str) -> list[str]:
@@ -52,6 +52,7 @@ def test_generated_commands_enforce_the_role_authority_matrix(tmp_path: Path) ->
         "reviewer": "Read,Grep,Glob,WebFetch,WebSearch",
         "coder": "Read,Grep,Glob,Write,Edit,Bash,WebFetch",
         "critic": "Read,Grep,Glob,WebFetch",
+        "strategist": "Read,Grep,Glob,Write,Edit,Bash,WebFetch,WebSearch",
     }
     for role in ROLES:
         claude = render(tmp_path, role=role, venue="claude")
@@ -67,7 +68,7 @@ def test_generated_commands_enforce_the_role_authority_matrix(tmp_path: Path) ->
         assert "External research is GET-only" in prompt
         assert "never place repository or candidate content in outbound" in prompt
         assert "Installed MCP servers and plugins are available by default" in prompt
-        if role in {"planner", "reviewer"}:
+        if role in {"planner", "reviewer", "strategist"}:
             assert "may originate web or installed-resource searches" in prompt
         else:
             assert "Do not originate searches" in prompt

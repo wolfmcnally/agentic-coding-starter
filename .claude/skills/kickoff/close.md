@@ -224,3 +224,11 @@ Report to the user, in this order:
 - Lessons filed or recurred this phase, and any graduation DECIDE items awaiting the user's ratification (with the proposed target surface for each).
 
 **Delivery is not acceptance.** The phase being committed and pushed settles nothing the user owes judgment on; the parked criteria stay parked, and saying otherwise in the report is the failure this whole boundary exists to prevent.
+
+### Step 15: Post-kickoff strategist pass (default)
+
+After Step 13 (delivery commit and push) and Step 14 (resource disposition and handoff report) complete, check `strategist.auto_after_kickoff` via `./bin/kickoff-config show strategist` (governed by [`policies/strategist.md`](../../../policies/strategist.md)):
+
+- **When `auto_after_kickoff: true` (the shipped default)** and no explicit operator waiver skips it: invoke the [`strategist`](../strategist/SKILL.md) skill in a fresh independent sub-worker using the configured `strategist.model`, `strategist.effort`, `role_timeouts.roles.strategist`, and `research_budgets.strategist`. Pass the delivered phase ID, its commit SHA, and any parked criteria — never the implementer's self-assessment narrative.
+- The strategist audits delivered ground truth against project briefs and intent, evaluates whether currently `ready` phases can run in parallel (explicitly weighing isolated git worktrees and orchestrator merging onto the designated working branch as a valid alternative to serialization) or should be serialized, records its append-only report under `plan/strategy/<YYYY-MM-DD>-<slug>.md`, and applies any bounded `plan/` corrections. Any `plan/` or `plan/strategy/` edits are validated with `./bin/multioperator validate --root .` and bare `./bin/check all`, then committed and fast-forward pushed as a **separate post-kickoff commit** — never amending or blocking the already-delivered phase commit.
+- **When `auto_after_kickoff: false`:** do not invoke the strategist automatically; note in the handoff that post-kickoff strategist review is disabled in `kickoff.yaml` and remains available on demand via `/strategist` or `$strategist`.

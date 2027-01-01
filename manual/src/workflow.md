@@ -52,6 +52,12 @@ When every executable gate passes, delivery stages explicit attributable paths, 
 Passing checks proves the executable criteria that were actually run. It does not prove the product feels right, that a visual result is acceptable, or that a human demo has been completed. Those criteria remain the operator's.
 ```
 
+## Inter-phase strategist review
+
+After a phase completes delivery (handoff gate, commit, fast-forward push, and delivery resource disposition), `kickoff` automatically invokes a fresh independent `strategist` sub-worker by default whenever `strategist.auto_after_kickoff` is `true` in `kickoff.yaml` (the shipped default; set `auto_after_kickoff: false` near the strategist model pin to disable automatic runs). You can also invoke `strategist` on demand at any time with `/strategist <prompt>` or `$strategist <prompt>`.
+
+The strategist stays read-only on product code and works strictly from repository ground truth (briefs, diffs, commits, `plan/`, recent logs, and the latest prior report under `plan/strategy/`). It renders a `CONCUR`, `NON-CONCUR`, or `ADVISORY` verdict, routinely evaluates whether currently `ready` phases can execute concurrently in isolated git worktrees (merged onto the designated working branch by the orchestrator) or should be serialized, updates the cross-phase watch list, and writes an append-only report under `plan/strategy/<YYYY-MM-DD>-<slug>.md`. Any bounded `plan/` corrections are validated with `./bin/multioperator validate --root .` and bare `./bin/check all`, then delivered as a separate post-kickoff commit; non-concurrence requiring product code fixes or major scope/brief changes parks for the operator.
+
 ## Close or park truthfully
 
 Record remaining work, evidence, lessons, and outcomes in immutable activity entries. Accepted phase completion binds the real retained evidence, captured owner/claim and exact event predecessor; parent completion requires its own accepted close. Failed gates keep the phase open. Human-only actions belong in the action queue. A park says what blocks progress and what evidence or decision will unblock it.

@@ -144,6 +144,7 @@ A project derived from this template contains the following **portable structure
   briefs/
     BRIEF.md               # Entry-point brief, project-specific
     methodology.md         # The eleven steps (copied verbatim)
+    strategist-role.md     # Inter-phase strategist oversight (copied verbatim)
     rule-one-diagnostic-learning.md # Rule One's diagnostic rationale
     agentic-bootstrap.md   # This brief (copied verbatim, for the next bootstrap)
     cross-agent-invocation.md  # Cross-CLI invocation BCPs (copied verbatim)
@@ -178,6 +179,7 @@ A project derived from this template contains the following **portable structure
 
   plan/
     INDEX.md               # Phase graph + table + cross-cutting + critical files
+    strategy/              # Append-only strategist reports (.gitkeep in fresh repos)
     phase-1.md             # First phase (the rest grow as the project does)
 
   .claude/
@@ -191,6 +193,7 @@ A project derived from this template contains the following **portable structure
                            #   patterns to another
       roles/SKILL.md       # Universal: edit model/effort fields for any role
                            #   (wraps bin/kickoff-config)
+      strategist/SKILL.md  # Universal: invoke a fresh strategist sub-worker
       sweep/SKILL.md       # Universal: audit/prune accumulated rule surfaces
       sweep-planning/SKILL.md # Universal: longitudinal review-verdict sweep over harness traces
       sweep-coding/SKILL.md # Universal: the same sweep over the coder ↔ critic loop
@@ -209,6 +212,7 @@ A project derived from this template contains the following **portable structure
       plan-reviewer.md
       phase-coder.md
       code-critic.md
+      strategist.md
 
   .codex/
     agents/
@@ -216,6 +220,7 @@ A project derived from this template contains the following **portable structure
       plan-reviewer.toml
       phase-coder.toml
       code-critic.toml
+      strategist.toml
 
   .agents/                 # Codex CLI native skill discovery
                            # (developers.openai.com/codex/skills)
@@ -226,6 +231,7 @@ A project derived from this template contains the following **portable structure
       learn
       teach
       roles
+      strategist
       sweep
       sweep-planning
       sweep-coding
@@ -236,6 +242,7 @@ A project derived from this template contains the following **portable structure
       refactor
       discipline
       mutate
+      docs
       # stamp is NOT mirrored here either — starter-only
 
   tooling/                 # ONLY when the deliverable is not Python: the
@@ -293,7 +300,8 @@ These files encode the methodology itself, not any particular product. Copy them
 - `.claude/skills/rule-one/SKILL.md` (universal diagnostic-learning workflow; travels atomically with its reasoning brief)
 - `.claude/skills/learn/SKILL.md` (universal cross-repo skill)
 - `.claude/skills/teach/SKILL.md` (universal cross-repo skill)
-- `.claude/skills/roles/SKILL.md` (universal — per-role model/effort editing; wraps `bin/kickoff-config`)
+- `.claude/skills/roles/SKILL.md` (universal — per-role model/effort and strategist editing; wraps `bin/kickoff-config`)
+- `.claude/skills/strategist/SKILL.md` (universal — invoke a fresh independent strategist sub-worker for inter-phase oversight, ready-phase parallelism/worktree assessment, and bounded plan corrections)
 - `.claude/skills/sweep/SKILL.md` (universal rule-surface maintenance and lessons graduation)
 - `.claude/skills/sweep-planning/SKILL.md` (universal longitudinal sweep of plan-review verdicts harvested from harness traces; canonical home of the shared sweep lifecycle)
 - `.claude/skills/sweep-coding/SKILL.md` (the same sweep over code-review verdicts and coder failure analyses)
@@ -310,6 +318,7 @@ These files encode the methodology itself, not any particular product. Copy them
 - `.claude/agents/plan-reviewer.md`
 - `.claude/agents/phase-coder.md`
 - `.claude/agents/code-critic.md`
+- `.claude/agents/strategist.md`
 - `.codex/agents/*.toml`
 - `.agents/skills/kickoff` (directory symlink → `../../.claude/skills/kickoff`)
 - `.agents/skills/methodology` (directory symlink → `../../.claude/skills/methodology`)
@@ -317,6 +326,7 @@ These files encode the methodology itself, not any particular product. Copy them
 - `.agents/skills/learn` (directory symlink → `../../.claude/skills/learn`)
 - `.agents/skills/teach` (directory symlink → `../../.claude/skills/teach`)
 - `.agents/skills/roles` (directory symlink → `../../.claude/skills/roles`)
+- `.agents/skills/strategist` (directory symlink → `../../.claude/skills/strategist`)
 - `.agents/skills/sweep` (directory symlink → `../../.claude/skills/sweep`)
 - `.agents/skills/sweep-planning` (directory symlink → `../../.claude/skills/sweep-planning`)
 - `.agents/skills/sweep-coding` (directory symlink → `../../.claude/skills/sweep-coding`)
@@ -348,6 +358,7 @@ These files encode the methodology itself, not any particular product. Copy them
 - `tests/test_research_authority.py` (universal coverage for the per-role search/retrieval boundary)
 - `.gitattributes` (line-ending normalization that keeps cross-harness mirrors byte-identical across platforms)
 - `briefs/methodology.md`
+- `briefs/strategist-role.md` (the inter-phase strategist oversight design and report contract)
 - `briefs/rule-one-diagnostic-learning.md` (Rule One's portable diagnostic rationale; required companion to its skill)
 - `briefs/agentic-bootstrap.md` (this file, so the next bootstrap is possible)
 - `briefs/cross-agent-invocation.md` (the cross-CLI invocation BCPs cited by `policies/role-models.md`)

@@ -86,8 +86,9 @@ The methodology's orchestrator delegates to four specialist roles. Their names a
 | `plan-reviewer` | Briefs, plan, repo, plan output | No | Approve the plan or send it back for revision |
 | `phase-coder` | Briefs, plan, repo, approved plan | Yes | Implement the approved plan and run focused/revision-close gates |
 | `code-critic` | Briefs, plan, repo, code diff | No | Approve the code or send it back for revision |
+| `strategist` | Briefs, plan, diffs, `plan/strategy/` | Plan only | Audit completed work against project intent, evaluate ready-phase parallelism and worktree merging, maintain durable strategy reports, and apply bounded `plan/` corrections |
 
-The orchestrator (`kickoff`) is the fifth participant. It owns authority, change, finding and gate evidence, phase bookkeeping and delivery. Primary and delegated modes determine who implements phase work. For corrections it recommends an inserted sub-phase when risk or size warrants one, then honors the operator's choice of formal phase work or inter-phase implementation without formal review. Authorized inter-phase implementation may be written by the invoking primary; safety and validation remain binding.
+The `strategist` role operates between phases (automatically after each `kickoff` delivery by default, toggleable in `kickoff.yaml`, and on demand via the `strategist` skill); its design and report contract live in [`strategist-role.md`](strategist-role.md). The orchestrator (`kickoff`) owns intra-phase authority, change, finding and gate evidence, phase bookkeeping and delivery. Primary and delegated modes determine who implements phase work. For corrections it recommends an inserted sub-phase when risk or size warrants one, then honors the operator's choice of formal phase work or inter-phase implementation without formal review. Authorized inter-phase implementation may be written by the invoking primary; safety and validation remain binding.
 
 ## Non-negotiables
 
@@ -148,7 +149,8 @@ What you get in exchange: each phase leaves a reviewable artifact pair (END bloc
 ## Related skills
 
 - **`rule-one`** — runs the symptom → diagnosis → response → persistence discipline; its rationale and diagnostic research live in [`rule-one-diagnostic-learning.md`](rule-one-diagnostic-learning.md).
-- **`kickoff`** — runs steps 7–9 for one sub-phase, end-to-end.
+- **`kickoff`** — runs steps 7–9 for one sub-phase, end-to-end, and invokes `strategist` afterward by default.
+- **`strategist`** — invokes a fresh independent strategist sub-worker to audit ground truth against project intent, evaluate ready-phase parallelism and worktree merging, maintain `plan/strategy/` reports, and apply bounded `plan/` corrections (see [`strategist-role.md`](strategist-role.md)).
 - **`stamp`** — runs the bootstrap procedure described in [`agentic-bootstrap.md`](agentic-bootstrap.md) to stand up a new repo under this methodology.
 - **`methodology`** — re-states this brief as a skill, invoked as `/methodology` in Claude Code or `$methodology` in Codex, for sessions that need a reminder without reading the whole file.
 - **`learn` / `teach`** — move ratified methodology patterns and scope-classified lessons between the starter hub and project repos under explicit user approval.

@@ -323,6 +323,15 @@
       "with": "            if True:\n"
     }
   },
+  "pytest:tests/test_kickoff_config.py::test_strategist_config_toggle_pins_and_command_rendering": {
+    "defect": "Default strategist auto_after_kickoff to False instead of True",
+    "expect": "STRATEGIST AUTO DEFAULT LOST",
+    "plant": {
+      "path": "bin/kickoff-config",
+      "replace": "    auto_after = bool(section.get(\"auto_after_kickoff\", SHIPPED_STRATEGIST[\"auto_after_kickoff\"]))\n",
+      "with": "    auto_after = False\n"
+    }
+  },
   "pytest:tests/test_kickoff_config.py::test_timeout_kills_descendant_after_group_leader_exits": {
     "defect": "A timed-out role's descendant that ignores termination is never killed",
     "expect": "DESCENDANT SURVIVED THE TIMEOUT",

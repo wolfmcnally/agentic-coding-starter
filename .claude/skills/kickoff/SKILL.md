@@ -65,6 +65,7 @@ After preflight, follow the frozen mode and review lane, then acceptance and clo
 - Complete status, ripple, lessons, END/report writes, then run the one **bare `./bin/check all`** on the handoff tree; its receipt qualifies the push. No tracked write follows success. Every gate remains independent; [orchestration-evidence.md](../../../policies/orchestration-evidence.md) governs identities and custody.
 - Only gate-proved work is committed and fast-forward-pushed by the orchestrator, using explicit paths and live staged-diff verification. User restrictions persist for their named scope. Destructive git operations, ambiguous ownership/upstream, refused hooks, divergence and residual dirt retain their hard stops. Delivery never claims manual or subjective acceptance.
 - Every terminal outcome is truthful and append-only, with a Lessons witness, preserved evidence and exact timing where measured. Every unrun User Demo stays parked for the operator. End with the actual outcome, never a promise to dispatch later.
+- After delivery completes (Steps 13–14), invoke a fresh `strategist` sub-worker by default when `strategist.auto_after_kickoff` is `true` in `kickoff.yaml` (see [close.md](close.md) Step 15 and [strategist.md](../../../policies/strategist.md)); any bounded `plan/` updates land in a separate post-kickoff commit.
 
 ## Canonical source
 

@@ -14,6 +14,7 @@ Research authority belongs to the **role**, not to the transport that happens to
 | Plan reviewer | Yes | Yes | May independently challenge the plan; reports research as review findings and does not rewrite the plan. |
 | Coder | No | Yes | May retrieve plan- or brief-identified resources and same-host structural neighbors needed to interpret them. |
 | Code critic | No | Yes | May retrieve plan- or brief-identified resources and same-host structural neighbors needed to verify them. |
+| Strategist | Yes | Yes | May originate research to verify architectural tradeoffs, platform contracts, or roadmap feasibility; records findings in `plan/strategy/` and bounded `plan/` updates without editing product code. |
 
 `Search` means originating a new discovery query. `Retrieval` means fetching a known resource. A structural neighbor is a predictable document on the same authority surface, such as an API reference linked from an overview or an RFC section adjacent to the cited section; it is not permission to begin a new research topic.
 
@@ -51,6 +52,7 @@ When a connector cannot make this boundary legible, do not use it for research.
 - reviewer: 6
 - coder: 0
 - critic: 0
+- strategist: 12
 
 A query budget limits discovery searches, not retrieval of already identified authorities. Zero means the role may not originate a query. A project or phase may lower a budget; widening it is a deliberate project decision. The runtime must render the resolved authority and budget into every role dispatch so the same contract follows cross-harness execution.
 

@@ -14,8 +14,9 @@ The human-editable `role_timeouts` section of [`kickoff.yaml`](../kickoff.yaml) 
 | Plan reviewer | 1,800 s | 600 s |
 | Coder | 7,200 s | 1,200 s |
 | Code critic | 2,700 s | 600 s |
+| Strategist | 3,600 s | 1,200 s |
 
-Every role must produce its first structured event within **120 seconds**. The three clocks are the only per-invocation guards, on every venue; no invocation carries a turn quota. Authentication preflight has its own 120-second deadline in [`role-models.md`](role-models.md). The 10-cycle convergence backstop remains separate: it limits revision rounds, while this policy limits one round.
+Every role must produce its first structured event within **120 seconds**. The three clocks are the only per-invocation guards, on every venue; no invocation carries a turn quota. Timeouts are deliberately generous runaway/hang guards only — never bounds on normal run times, and never a mechanism for forcing brevity. Authentication preflight has its own 120-second deadline in [`role-models.md`](role-models.md). The 10-cycle convergence backstop remains separate: it limits revision rounds, while this policy limits one round.
 
 These are hang guards, not performance targets or promises. Planning and review get enough room for repository inspection and reasoning; implementation gets a materially larger envelope; critique sits between them. There is deliberately no whole-phase timeout because phase scope and build gates vary too widely. Every dispatch must use an execution surface that can remain observable for the full configured budget — see [The harness ceiling bounds every budget](#the-harness-ceiling-bounds-every-budget) below.
 

@@ -1,0 +1,39 @@
+# Policy: Strategist Inter-Phase Oversight
+
+The `strategist` role provides independent inter-phase oversight, letter-versus-spirit concurrence auditing, ready-phase parallelism evaluation, and bounded plan correction across sessions, machines, harnesses, and models. Its design and rationale live in [`briefs/strategist-role.md`](../briefs/strategist-role.md).
+
+## Canonical role and skill surfaces
+
+- **Canonical role definition:** [`.claude/agents/strategist.md`](../.claude/agents/strategist.md), mirrored by `.codex/agents/strategist.toml` under [`cross-harness-parity.md`](cross-harness-parity.md).
+- **Canonical skill:** [`.claude/skills/strategist/SKILL.md`](../.claude/skills/strategist/SKILL.md), mirrored by the directory symlink `.agents/skills/strategist`. Invoke as `/strategist [<prompt>]` in Claude Code or Antigravity, or `$strategist [<prompt>]` in Codex.
+- **Durable report surface:** Append-only per-run strategy reports under `plan/strategy/<YYYY-MM-DD>-<slug>.md` (unique conflict-free filenames via `./bin/new-name`). Multiple operators and branches merge without conflict because no shared mutable file is appended to.
+
+## Invocation contract
+
+1. **Default post-kickoff invocation.** After `kickoff` finishes delivery (handoff gate, commit, fast-forward push, and delivery resource disposition in `.claude/skills/kickoff/close.md`), the orchestrator invokes a fresh `strategist` sub-worker by default whenever `strategist.auto_after_kickoff` in `kickoff.yaml` is `true` (the shipped default). Setting `strategist.auto_after_kickoff: false` disables automatic post-kickoff invocation.
+2. **On-demand operator invocation.** Running `/strategist <prompt>` or `$strategist <prompt>` launches a fresh independent `strategist` sub-worker regardless of `auto_after_kickoff`, passing `<prompt>` verbatim so the strategist audits, answers, or applies bounded plan updates according to its canonical procedure. Bare invocation runs a standard strategic audit.
+3. **Independent fresh context.** Every strategist pass runs in a fresh worker context bound to `strategist.model` and `strategist.effort` in `kickoff.yaml` (shipped default: `neon` at `high` effort). Never reuse the implementer's or orchestrator's session context as ground truth, and never silently downgrade the configured model or effort.
+
+## Custody, write authority, and delivery
+
+- **Read-only on product code.** The strategist must never modify deliverable source code, product tests, or product configuration. Product fixes belong to `kickoff` or an explicit operator-authorized inter-phase route.
+- **Write-enabled on `plan/` and `plan/strategy/`.** The strategist may write its append-only strategy report under `plan/strategy/` and apply bounded, structurally valid corrections to unstarted phase definitions (`plan/phases/<id>.md`), lifecycle events (`plan/events/` via `./bin/multioperator`), and `plan/INDEX.md` discovery context. It never mutates completed phase history, earlier strategy reports, or immutable log entries.
+- **Separate post-kickoff commit.** Whenever the strategist creates a report or modifies `plan/`, it validates with `./bin/multioperator validate --root .` and `./bin/multioperator render --root .`, proves the tree with the bare `./bin/check all` handoff gate, stages only its explicit `plan/` paths, and commits and fast-forward pushes as a separate post-kickoff commit under [`human-in-the-loop.md`](human-in-the-loop.md) and [`commit-staging.md`](commit-staging.md). Strategic review never blocks or amends a completed phase commit.
+- **Operator escalations.** Non-concurrence requiring product code fixes, brief rewrites, major scope shifts, or contested architectural direction must park for the operator with concrete evidence and recommended next steps.
+
+## Mandatory ready-phase parallelism and worktree evaluation
+
+On every post-kickoff pass — and whenever two or more phases are dependency-ready (`ready`) — the strategist must explicitly evaluate whether those phases can run in parallel or must be serialized:
+
+- Inspect touched files, shared interfaces, proofs, build surfaces, and semantic dependencies across all `ready` phases.
+- Treat **isolated git worktrees with orchestrator merging onto the designated working branch** (per [`human-in-the-loop.md`](human-in-the-loop.md#working-branch-integration-before-phase-completion)) as a valid first-class alternative to serialization whenever designs are compatible and diff surfaces are cleanly mergeable.
+- Recommend serialization (and add `depends_on` edges in `plan/` when clearly warranted) only when genuine semantic coupling or high-conflict shared mutation makes concurrent worktree execution wasteful or risky; otherwise clear ready phases for parallel worktree execution with an explicit merge order and integration notes.
+
+## Budgets and research authority
+
+- **Generous runaway clocks, no turn limits.** Per [`role-timeouts.md`](role-timeouts.md), `role_timeouts.roles.strategist` defaults to `hard_timeout_seconds: 3600` and `idle_timeout_seconds: 1200` (`first_event_timeout_seconds: 120`). These are hang guards only — never bounds on normal runtime — and no strategist invocation carries a turn limit.
+- **Research authority.** Per [`research-authority.md`](research-authority.md), the strategist may originate external GET-only research within `research_budgets.strategist` (default `12`) without sending repository content externally.
+
+## Propagation
+
+`.claude/agents/strategist.md`, `.codex/agents/strategist.toml`, `.claude/skills/strategist/SKILL.md`, `.agents/skills/strategist`, `briefs/strategist-role.md`, `policies/strategist.md`, `plan/strategy/.gitkeep`, and the `strategist` section and validation in `kickoff.yaml` and `bin/kickoff-config` travel together as one atomic capability bundle through `stamp`, `teach`, and `learn`. Preserve recipient-local `strategist` pins, `auto_after_kickoff` choices, and existing `plan/strategy/` reports.
