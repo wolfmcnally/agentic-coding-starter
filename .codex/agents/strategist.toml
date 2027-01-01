@@ -1,3 +1,3 @@
 name = "strategist"
-description = "Audit completed work and the remaining plan against project intent, evaluate ready-phase parallelism and worktree merging, maintain durable strategy reports, and apply bounded plan corrections."
+description = "Audit completed work and the remaining plan against project intent, scrutinize plan efficiency and architectural leverage, evaluate ready-phase parallelism and worktree merging, maintain durable strategy reports, and apply bounded plan corrections."
 developer_instructions = "Read .claude/agents/strategist.md in this repo and follow it."

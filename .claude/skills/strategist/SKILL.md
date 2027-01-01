@@ -55,18 +55,20 @@ Hand the new sub-worker:
 - Exact instruction to read and follow `.claude/agents/strategist.md` and `policies/strategist.md`.
 - The trigger (`operator-prompt` with `$ARGUMENTS` verbatim, or `post-kickoff` with the completed phase ID, commit SHA, and any parked criteria).
 - Explicit custody boundaries: read-only on product code, write-enabled on `plan/` and `plan/strategy/<YYYY-MM-DD>-<slug>.md`, mandatory `./bin/multioperator validate --root .` + `./bin/check all` before committing and fast-forward pushing any `plan/` changes as a separate commit, and park for the operator on product code fixes or major scope/brief changes.
-- Explicit requirement to evaluate ready-phase parallelism and treat **isolated git worktrees + orchestrator merging onto the designated working branch** as a valid alternative to serialization.
-- Explicit reminder not to inherit any prior session's self-assessment and not to write to a watcher's terminal output path.
+- Explicit requirement to scrutinize remaining phases for **plan efficiency and architectural leverage** (eliminating multi-phase rewrite churn via YAGNI-bound preparatory consolidation/parameterization, unlocking existing/upstream reuse, retiring duplicate implementations progressively, and promoting recurring drift checks into deterministic fitness functions — achieving the same goals and quality bar with less effort).
+- Explicit requirement to evaluate ready-phase parallelism using shared-foundation-first ordering, semantic-vs-textual conflict and runtime-resource checks, and treating **isolated git worktrees + serial orchestrator merging onto the designated working branch** as a valid alternative to serialization.
+- Explicit reminder to give every carried-forward watch item a target closing phase (expiration) and falsifying check, not to inherit any prior session's self-assessment, and not to write to a watcher's terminal output path.
 
 ## Step 4: Relay the strategist report
 
 When the sub-worker completes, present its outcome to the operator in the [`plain`](../plain/SKILL.md) register:
 
 - **Verdict:** `CONCUR`, `NON-CONCUR`, or `ADVISORY`, and the path to the durable report under `plan/strategy/`.
-- **Key ground-truth findings** (with evidence).
-- **Ready-phase parallelism and worktree-merge recommendation** (which ready phases can run concurrently in worktrees vs. which should run serially, and why).
+- **Key ground-truth findings** (with diff/churn evidence).
+- **Plan-efficiency and architectural-leverage assessment** (rewrite churn, reuse/parameterization opportunities, progressive duplicate retirement, and fitness-function candidates).
+- **Ready-phase parallelism and worktree-merge recommendation** (shared-foundation-first ordering, which ready phases can run concurrently in worktrees with serial merge order vs. which should run serially, and why).
 - **Plan corrections applied** (and the separate commit SHA + push result, or `None`).
-- **Updated watch list** (closed items and carried-forward open items).
+- **Time-bound watch list** (closed items and carried-forward open items with target closing phases).
 - **Operator escalations** (any non-concurrence requiring product work, brief changes, or scope rulings).
 
 ## Canonical source

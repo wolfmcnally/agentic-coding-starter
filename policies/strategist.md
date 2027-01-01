@@ -21,13 +21,24 @@ The `strategist` role provides independent inter-phase oversight, letter-versus-
 - **Separate post-kickoff commit.** Whenever the strategist creates a report or modifies `plan/`, it validates with `./bin/multioperator validate --root .` and `./bin/multioperator render --root .`, proves the tree with the bare `./bin/check all` handoff gate, stages only its explicit `plan/` paths, and commits and fast-forward pushes as a separate post-kickoff commit under [`human-in-the-loop.md`](human-in-the-loop.md) and [`commit-staging.md`](commit-staging.md). Strategic review never blocks or amends a completed phase commit.
 - **Operator escalations.** Non-concurrence requiring product code fixes, brief rewrites, major scope shifts, or contested architectural direction must park for the operator with concrete evidence and recommended next steps.
 
+## Mandatory plan-efficiency and architectural-leverage scrutiny
+
+On every post-kickoff pass — and whenever reviewing a multi-phase plan — the strategist must scrutinize the remaining roadmap for ways to reach the **exact same goals and quality/verification bar with materially less total effort**:
+
+- **Rewrite-churn and hotspot detection.** Measure recent diff churn (`git log --stat`) and temporal coupling across phases. Flag when consecutive upcoming phases will repeatedly rewrite the same core file, schema, ABI, interface, or proof spine because an underlying seam or foundation is missing.
+- **Reuse and parameterization over re-implementation.** Check whether upcoming phases plan to re-implement or re-prove functionality that an existing canonical or upstream component already provides if parameterized cleanly once.
+- **Progressive retirement of duplicate paths.** Whenever a new canonical implementation replaces an older or unproved path, schedule explicit retirement of superseded modules inside each phase rather than carrying parallel implementations through the rest of the plan.
+- **YAGNI-bound preparatory leverage.** Insert an upfront preparatory consolidation or parameterization phase *only* when at least two concrete upcoming phases in `plan/` (or measured multi-phase rewrite churn) prove repeated rework that it eliminates — never speculative refactoring, and never weakening acceptance criteria.
+- **Fitness-function promotion and time-bound watch items.** When a structural drift or boundary violation recurs or threatens upcoming phases, recommend encoding it as a deterministic automated check in an upcoming phase rather than relying on prose alone. Every open item or temporary exception in the active watch list must carry an explicit **target closing phase (expiration boundary)** and a **falsifying check**.
+
 ## Mandatory ready-phase parallelism and worktree evaluation
 
 On every post-kickoff pass — and whenever two or more phases are dependency-ready (`ready`) — the strategist must explicitly evaluate whether those phases can run in parallel or must be serialized:
 
-- Inspect touched files, shared interfaces, proofs, build surfaces, and semantic dependencies across all `ready` phases.
-- Treat **isolated git worktrees with orchestrator merging onto the designated working branch** (per [`human-in-the-loop.md`](human-in-the-loop.md#working-branch-integration-before-phase-completion)) as a valid first-class alternative to serialization whenever designs are compatible and diff surfaces are cleanly mergeable.
-- Recommend serialization (and add `depends_on` edges in `plan/` when clearly warranted) only when genuine semantic coupling or high-conflict shared mutation makes concurrent worktree execution wasteful or risky; otherwise clear ready phases for parallel worktree execution with an explicit merge order and integration notes.
+- Inspect touched files, shared interfaces, registries, proofs, build surfaces, **semantic dependencies** (contracts, types, or invariants Phase B depends on from Phase A that text merges cannot catch), and **runtime/state collisions** (local ports, databases, caches, lockfiles) across all `ready` phases.
+- Apply **shared-foundation-first** ordering: if multiple ready phases need to alter the same shared schema, core interface, or registry, sequence or extract the shared foundation first, then fan out independent worktree lanes.
+- Treat **isolated git worktrees with serial orchestrator merging onto the designated working branch** (merge lane 1 → rebase/verify lane 2 → full gate after each integration, per [`human-in-the-loop.md`](human-in-the-loop.md#working-branch-integration-before-phase-completion)) as a valid first-class alternative to serialization whenever designs are compatible and diff surfaces are cleanly mergeable. Keep active concurrent lanes bounded to sustainable review bandwidth (typically 2–4 lanes unless explicitly widened).
+- Recommend serialization (and add `depends_on` edges in `plan/` when clearly warranted) only when genuine semantic coupling or high-conflict shared mutation makes concurrent worktree execution wasteful or risky; otherwise clear ready phases for parallel worktree execution with an explicit merge order, worktree isolation notes, and integration watch points.
 
 ## Budgets and research authority
 
